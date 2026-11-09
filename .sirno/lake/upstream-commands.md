@@ -26,13 +26,13 @@ and report upstream drift.
 | Surface | Operation | Behavior |
 |---|---|---|
 | CLI | `sirno upstream add DOMAIN --git SOURCE ...` | Declares and crystallizes a Git upstream lake. |
-| CLI | `sirno upstream remove DOMAIN` | Removes the declaration and managed glacier content. |
+| CLI | `sirno upstream remove DOMAIN` | Removes the declaration and glacier content. |
 | CLI | `sirno upstream crystallize [DOMAIN]` | Crystallizes upstreams into glaciers. |
 | CLI | `sirno upstream crystallize [DOMAIN] --locked` | Uses only existing locks and cache mirrors. |
 | CLI | `sirno upstream update [DOMAIN]` | Refreshes upstream locks and glacier content. |
 | CLI | `sirno upstream status` | Reports upstream lock, cache, glacier, and drift state. |
 | MCP | `sirno_upstream_add` | Declares a Git upstream and crystallizes it. |
-| MCP | `sirno_upstream_remove` | Removes an upstream declaration and managed glacier. |
+| MCP | `sirno_upstream_remove` | Removes an upstream declaration and its glacier. |
 | MCP | `sirno_upstream_crystallize` | Crystallizes configured upstream lakes. |
 | MCP | `sirno_upstream_update` | Refreshes upstream locks and glaciers. |
 | MCP | `sirno_upstream_status` | Returns upstream lock, cache, and glacier status. |

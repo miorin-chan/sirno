@@ -21,7 +21,7 @@ It does not own the behavior of any listed family.
 |---|---|
 | `project-status-commands` | Project status reporting. |
 | `project-setup-commands` | Top-level project setup. |
-| `entry-commands` | Entry files, artifacts, freeze and melt, query, search, and witnesses. |
+| `entry-commands` | Entry files, artifacts, query, search, and witnesses. |
 | `lake-commands` | Lake initialization and reservoir movement. |
 | `anchor-commands` | Accepted-baseline updates. |
 | `mist-commands` | Mist status, intake, render, and generated navigation cleanup. |

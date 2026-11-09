@@ -22,7 +22,7 @@ It does not require typed intrinsic fields yet.
 
 The second phase parses entries with the registry for their ownership scope.
 Local entries use the local registry.
-Managed glacier entries use the registry discovered inside their glacier domain.
+Glacier entries use the registry discovered inside their glacier domain.
 Discovered intrinsic fields become required plain-string fields inside that scope.
 Discovered structural fields become list-valued entry-address relations.
 

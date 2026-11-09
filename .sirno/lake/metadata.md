@@ -17,8 +17,6 @@ Metadata belongs to `entry` because it describes the schema surface of each entr
 | Field | Shape | Meaning |
 |---|---|---|
 | discovered intrinsic field | plain string | Required field defined by an intrinsic entry. |
-| `meta` | mapping | Optional Sirno-managed metadata. |
-| `meta.frozen` | non-empty reason list | Declares that the lake *entry* is protected. |
 | `meta.type: "intrinsic"` | scalar marker | Marks an entry as an intrinsic metadata field. |
 | `meta.type: "structural"` | scalar marker | Marks a structural relation definition. |
 | `meta.ripple.lake` | direction list | Defines how waterline *tide* follows a structural relation. |
@@ -48,16 +46,6 @@ Intrinsic fields render as plain strings.
 Structural relation fields render as entry-address lists.
 The default seed lake still creates `name` and `desc` entries,
 but normal command and tool surfaces treat them as ordinary discovered intrinsics.
-
-Frozen reasons are:
-
-| Reason | Meaning |
-|---|---|
-| `reviewed` | Deprecated manual protection reason. |
-| `managed` | Crystallization owns the entry content. |
-
-The `reviewed` reason belongs to the deprecated manual freeze design.
-An entry may carry both frozen reasons while the field exists.
 
 Ripple fields are present only on entries that define structural link relations.
 Their `to`, `from`, and `clique` values enable waterline or Anchor-side review workitems.

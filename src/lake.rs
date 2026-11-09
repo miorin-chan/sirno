@@ -9,9 +9,6 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
-
 use thiserror::Error;
 use tracing::trace;
 
@@ -19,22 +16,13 @@ use crate::artifact::{
     ARTIFACT_DIRECTORY_NAME, EntryArtifact, EntryArtifactPath, EntryArtifactPathError,
 };
 use crate::check::{CheckMode, CheckReport, CheckSeverity};
-use crate::entry::{
-    Entry, EntryParseError, EntryRenderError, FrozenMarker, RawEntry, has_mixed_line_endings,
-};
-use crate::freeze::FrozenPath;
+use crate::entry::{Entry, EntryParseError, EntryRenderError, RawEntry, has_mixed_line_endings};
 use crate::identifier::EntryAtom;
 use crate::identifier::{EntryAddress, EntryAddressError};
 use crate::meta::{MetaRegistry, MetaRegistryError};
 use crate::render::{GeneratedLinkBody, GeneratedLinkError};
 use crate::structural::{StructuralEdgeIndex, StructuralRenderSettings, StructuralSettings};
 use crate::witness::{WitnessCheckSettings, WitnessError};
-
-const READONLY_CHECKOUT_WARNING: &str = "\
-> This file is a read-only Sirno managed checkout.
-> Do not edit it by hand.
-
-";
 
 /// Sirno Lake entry directory.
 ///
@@ -75,6 +63,11 @@ pub struct EntryDirectoryCheckSettings {
     pub ignore: Vec<PathBuf>,
     /// Repository witness scan settings.
     pub witness: Option<WitnessCheckSettings>,
+    /// Glacier domains whose entries are owned by crystallization.
+    ///
+    /// Glacier entries parse with their own domain registry,
+    /// and ordinary entry commands refuse to change them.
+    pub glaciers: BTreeSet<EntryAtom>,
 }
 // sirno:witness:reservoir:end
 
@@ -86,6 +79,7 @@ impl Default for EntryDirectoryCheckSettings {
             meta_path: None,
             ignore: Vec::new(),
             witness: None,
+            glaciers: BTreeSet::new(),
         }
     }
 }
@@ -100,6 +94,24 @@ impl EntryDirectoryCheckSettings {
         })
     }
     // sirno:witness:reservoir:end
+
+    /// Return the glacier domain that owns `id`, when one does.
+    // sirno:witness:glacier:begin
+    pub fn glacier_domain(&self, id: &EntryAddress) -> Option<&EntryAtom> {
+        self.glaciers.iter().find(|domain| id.starts_with_domain(domain))
+    }
+
+    /// Require `id` to be project-owned rather than owned by crystallization.
+    pub fn ensure_project_owned(&self, id: &EntryAddress) -> Result<(), EntryDirectoryError> {
+        match self.glacier_domain(id) {
+            | Some(domain) => Err(EntryDirectoryError::GlacierEntryProtected {
+                id: id.clone(),
+                domain: domain.clone(),
+            }),
+            | None => Ok(()),
+        }
+    }
+    // sirno:witness:glacier:end
 }
 
 impl EntryDirectoryReport {
@@ -223,13 +235,6 @@ pub struct EntryRenameReport {
     changed_paths: Vec<PathBuf>,
 }
 
-/// Result of clearing or repairing Sirno local filesystem protection.
-#[derive(Debug)]
-pub struct EntryProtectionReport {
-    root: PathBuf,
-    paths: Vec<PathBuf>,
-}
-
 // sirno:witness:glacier:begin
 /// Result of replacing one glacier.
 #[derive(Debug)]
@@ -254,18 +259,6 @@ impl EntryRenameReport {
     /// Entry files changed by the rename.
     pub fn changed_paths(&self) -> &[PathBuf] {
         &self.changed_paths
-    }
-}
-
-impl EntryProtectionReport {
-    /// Lake directory whose local protection was inspected.
-    pub fn root(&self) -> &Path {
-        &self.root
-    }
-
-    /// Paths selected by the local protection operation.
-    pub fn paths(&self) -> &[PathBuf] {
-        &self.paths
     }
 }
 
@@ -449,7 +442,7 @@ impl EntryDirectory {
     /// The projection is an interface over selected entries,
     /// while the reservoir supplies the lake-wide metadata vocabulary.
     pub fn read_entries_with_registry(
-        &self, meta: &MetaRegistry, ignore: impl IntoIterator<Item = PathBuf>,
+        &self, meta: &MetaRegistry, settings: &EntryDirectoryCheckSettings,
     ) -> Result<Vec<Entry>, EntryDirectoryError> {
         if !self.root.exists() {
             return Err(EntryDirectoryError::MissingDirectory(self.root.clone()));
@@ -458,19 +451,12 @@ impl EntryDirectory {
             return Err(EntryDirectoryError::NotDirectory(self.root.clone()));
         }
 
-        let settings = EntryDirectoryCheckSettings {
-            render: false,
-            structural_render: StructuralRenderSettings::default(),
-            meta_path: None,
-            ignore: ignore.into_iter().collect(),
-            witness: None,
-        };
         let mut artifact_root = None;
         let mut diagnostics = Vec::new();
         let entry_paths = collect_entry_file_paths(
             &self.root,
             &self.root,
-            &settings,
+            settings,
             CheckSeverity::Error,
             &mut artifact_root,
             &mut diagnostics,
@@ -493,8 +479,7 @@ impl EntryDirectory {
         }
 
         raw_entries.sort_by(|left, right| left.id.cmp(&right.id));
-        let registry_scopes =
-            EntryRegistryScopes::from_registry_and_raw_entries(meta, &raw_entries);
+        let registry_scopes = EntryRegistryScopes::new(meta, &settings.glaciers);
         let mut entries = Vec::new();
         for raw_entry in raw_entries {
             let registry = registry_scopes.registry_for(&raw_entry);
@@ -523,10 +508,11 @@ impl EntryDirectory {
     /// Replace one existing Sirno Lake Markdown entry source.
     ///
     /// The entry address controls the target path.
-    /// Frozen entries cannot be changed through this low-level replacement.
+    /// Glacier entries cannot be changed through this low-level replacement.
     pub fn replace_entry_source(
-        &self, id: &EntryAddress, source: &str,
+        &self, id: &EntryAddress, source: &str, settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
+        settings.ensure_project_owned(id)?;
         if !self.root.exists() {
             return Err(EntryDirectoryError::MissingDirectory(self.root.clone()));
         }
@@ -539,11 +525,6 @@ impl EntryDirectory {
         if current == source {
             return Ok(path);
         }
-        let raw_entry = RawEntry::from_markdown(id.clone(), &current)?;
-        if raw_entry.entry_meta()?.frozen.is_some() {
-            return Err(EntryDirectoryError::FrozenEntryProtected(id.clone()));
-        }
-        set_path_writable(&path)?;
         fs::write(&path, source)
             .map_err(|source| EntryDirectoryError::WriteFile { path: path.clone(), source })?;
         Ok(path)
@@ -551,13 +532,14 @@ impl EntryDirectory {
 
     /// Write one Sirno Lake Markdown entry source, creating it when absent.
     ///
-    /// Existing frozen entries cannot be changed.
+    /// Glacier entries cannot be written.
     pub fn write_entry_source(
-        &self, id: &EntryAddress, source: &str,
+        &self, id: &EntryAddress, source: &str, settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
+        settings.ensure_project_owned(id)?;
         let _ = RawEntry::from_markdown(id.clone(), source)?;
         match self.entry_exists(id) {
-            | Ok(true) => self.replace_entry_source(id, source),
+            | Ok(true) => self.replace_entry_source(id, source, settings),
             | Ok(false) => {
                 let path = self.entry_file_path(id);
                 if let Some(parent) = path.parent() {
@@ -574,7 +556,7 @@ impl EntryDirectory {
             }
             | Err(EntryDirectoryError::MissingDirectory(_)) => {
                 fs::create_dir_all(&self.root)?;
-                self.write_entry_source(id, source)
+                self.write_entry_source(id, source, settings)
             }
             | Err(error) => Err(error),
         }
@@ -627,8 +609,9 @@ impl EntryDirectory {
     /// Copy one filesystem file into an entry's artifact tree.
     pub fn add_entry_artifact(
         &self, id: &EntryAddress, source: &Path, artifact_path: &EntryArtifactPath,
+        settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        self.ensure_entry_artifacts_mutable(id)?;
+        self.ensure_entry_artifacts_mutable(id, settings)?;
         match fs::symlink_metadata(source) {
             | Ok(metadata) if metadata.file_type().is_file() => {}
             | Ok(_) => {
@@ -654,8 +637,9 @@ impl EntryDirectory {
     /// Rename one entry-owned artifact path.
     pub fn rename_entry_artifact(
         &self, id: &EntryAddress, old_path: &EntryArtifactPath, new_path: &EntryArtifactPath,
+        settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        self.ensure_entry_artifacts_mutable(id)?;
+        self.ensure_entry_artifacts_mutable(id, settings)?;
         if old_path == new_path {
             return Err(EntryDirectoryError::ArtifactRenameSamePath {
                 owner: id.clone(),
@@ -704,8 +688,9 @@ impl EntryDirectory {
     /// Remove one entry-owned artifact file.
     pub fn remove_entry_artifact(
         &self, id: &EntryAddress, artifact_path: &EntryArtifactPath,
+        settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        self.ensure_entry_artifacts_mutable(id)?;
+        self.ensure_entry_artifacts_mutable(id, settings)?;
         let path = self.entry_artifact_path(id, artifact_path);
         match fs::symlink_metadata(&path) {
             | Ok(metadata) if metadata.file_type().is_file() => {}
@@ -723,7 +708,6 @@ impl EntryDirectory {
             }
             | Err(source) => return Err(source.into()),
         }
-        set_path_writable(&path)?;
         fs::remove_file(&path)?;
         self.remove_empty_artifact_parents(id, artifact_path)?;
         Ok(path)
@@ -792,22 +776,6 @@ impl EntryDirectory {
     }
     // sirno:witness:reservoir:end
 
-    /// Mark one Sirno Lake Markdown entry as frozen and read-only.
-    ///
-    /// The entry metadata gains the canonical `reviewed` frozen reason.
-    /// Local file protection is applied after the reason is written.
-    pub fn freeze_entry(&self, id: &EntryAddress) -> Result<PathBuf, EntryDirectoryError> {
-        self.set_entry_frozen(id, true)
-    }
-
-    /// Mark one Sirno Lake Markdown entry as melted and writable.
-    ///
-    /// The canonical `reviewed` frozen reason is removed from entry metadata.
-    /// The file is left writable so normal editing can resume.
-    pub fn melt_entry(&self, id: &EntryAddress) -> Result<PathBuf, EntryDirectoryError> {
-        self.set_entry_frozen(id, false)
-    }
-
     /// Rename one entry address and every structural link reference that names it.
     ///
     /// Existing generated-link regions are refreshed after metadata changes.
@@ -824,6 +792,8 @@ impl EntryDirectory {
         if old_id == new_id {
             return Err(EntryDirectoryError::RenameSameId(old_id.clone()));
         }
+        settings.ensure_project_owned(old_id)?;
+        settings.ensure_project_owned(new_id)?;
 
         let mut check_settings = settings.clone();
         check_settings.render = false;
@@ -834,13 +804,6 @@ impl EntryDirectory {
 
         if checked.entry_file_path(old_id).is_none() {
             return Err(EntryDirectoryError::EntryNotFound(old_id.clone()));
-        }
-        if checked
-            .entries()
-            .iter()
-            .any(|entry| &entry.id == old_id && entry.metadata.meta.frozen.is_some())
-        {
-            return Err(EntryDirectoryError::FrozenEntryProtected(old_id.clone()));
         }
         let new_path = self.entry_file_path(new_id);
         if let Some(parent) = new_path.parent() {
@@ -882,9 +845,6 @@ impl EntryDirectory {
         let mut changed_paths = Vec::new();
 
         for (original_id, mut entry, mut content_changed) in entries {
-            if content_changed && entry.metadata.meta.frozen.is_some() {
-                return Err(EntryDirectoryError::FrozenEntryProtected(original_id));
-            }
             let source_path = checked
                 .entry_file_path(&original_id)
                 .ok_or_else(|| EntryDirectoryError::MissingEntryFilePath(original_id.clone()))?;
@@ -896,12 +856,11 @@ impl EntryDirectory {
                 entry.body = body.apply(&footer)?;
                 content_changed = true;
             }
-            if content_changed && entry.metadata.meta.frozen.is_some() {
-                return Err(EntryDirectoryError::FrozenEntryProtected(original_id.clone()));
+            if content_changed {
+                settings.ensure_project_owned(&original_id)?;
             }
 
             if &original_id == old_id {
-                set_path_writable(source_path)?;
                 fs::rename(source_path, destination_path).map_err(|source| {
                     EntryDirectoryError::RenameFile {
                         source_path: source_path.to_path_buf(),
@@ -911,7 +870,6 @@ impl EntryDirectory {
                 })?;
                 if content_changed {
                     let rendered = entry.to_markdown()?;
-                    set_path_writable(destination_path)?;
                     fs::write(destination_path, rendered).map_err(|source| {
                         EntryDirectoryError::WriteFile {
                             path: destination_path.to_path_buf(),
@@ -919,22 +877,15 @@ impl EntryDirectory {
                         }
                     })?;
                 }
-                if entry.metadata.meta.frozen.is_some() {
-                    freeze_path_best_effort(destination_path)?;
-                }
                 changed_paths.push(destination_path.to_path_buf());
                 continue;
             }
 
             if content_changed {
                 let rendered = entry.to_markdown()?;
-                set_path_writable(source_path)?;
                 fs::write(source_path, rendered).map_err(|source| {
                     EntryDirectoryError::WriteFile { path: source_path.to_path_buf(), source }
                 })?;
-                if entry.metadata.meta.frozen.is_some() {
-                    freeze_path_best_effort(source_path)?;
-                }
                 changed_paths.push(source_path.to_path_buf());
             }
         }
@@ -951,7 +902,6 @@ impl EntryDirectory {
                     path: new_artifacts,
                 });
             }
-            set_path_writable(&self.artifact_root())?;
             fs::rename(&old_artifacts, &new_artifacts).map_err(|source| {
                 EntryDirectoryError::RenameFile {
                     source_path: old_artifacts.clone(),
@@ -1002,7 +952,7 @@ impl EntryDirectory {
 
     /// Replace one glacier.
     ///
-    /// Existing files under the glacier domain must already be managed by crystallization.
+    /// The glacier domain must be empty or already owned by crystallization.
     // sirno:witness:glacier:begin
     pub fn replace_glacier(
         &self, domain: &EntryAtom, entries: &[Entry], artifacts: &[EntryArtifact],
@@ -1016,9 +966,6 @@ impl EntryDirectory {
                     domain: domain.clone(),
                     id: entry.id.clone(),
                 });
-            }
-            if !entry.metadata.meta.frozen.as_ref().is_some_and(|marker| marker.is_managed()) {
-                return Err(EntryDirectoryError::GlacierEntryNotManaged(entry.id.clone()));
             }
         }
 
@@ -1039,92 +986,23 @@ impl EntryDirectory {
     }
     // sirno:witness:glacier:end
 
-    /// Require all existing paths in a glacier domain to be crystallization-managed.
+    /// Require a glacier domain to be empty or already owned by crystallization.
+    ///
+    /// A domain listed in `settings.glaciers` is owned by crystallization.
+    /// Any other domain must hold no entry files or artifacts,
+    /// so crystallization never replaces a project-owned local lakelet.
+    // sirno:witness:glacier:begin
     pub fn ensure_glacier_replaceable(
         &self, domain: &EntryAtom, settings: &EntryDirectoryCheckSettings,
     ) -> Result<(), EntryDirectoryError> {
+        if settings.glaciers.contains(domain) {
+            return Ok(());
+        }
         self.ensure_glacier_entries_replaceable(domain, settings)?;
         self.ensure_glacier_artifacts_replaceable(domain)?;
         Ok(())
     }
-
-    /// Mark this directory as read-only.
-    ///
-    /// Sirno removes ordinary write permission from managed paths.
-    /// It also applies the best-effort immutable guard used by frozen entries.
-    /// Ignored paths are left untouched.
-    pub fn set_readonly(
-        &self, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<(), EntryDirectoryError> {
-        self.set_writability(settings, false)
-    }
-
-    /// Mark this directory as writable.
-    ///
-    /// Sirno clears its best-effort immutable guard before restoring ordinary write permission.
-    /// Ignored paths are left untouched.
-    pub fn set_writable(
-        &self, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<(), EntryDirectoryError> {
-        self.set_writability(settings, true)
-    }
-
-    /// Clear every Sirno local protection guard in this directory.
-    ///
-    /// Frozen metadata and checkout lock state remain unchanged.
-    /// Ignored paths are left untouched.
-    pub fn clear_local_protection(
-        &self, settings: &EntryDirectoryCheckSettings, dry_run: bool,
-    ) -> Result<EntryProtectionReport, EntryDirectoryError> {
-        self.require_existing_directory()?;
-        let paths = self.local_protection_paths(settings)?;
-        if !dry_run {
-            for path in &paths {
-                melt_path_best_effort(path)?;
-            }
-        }
-        Ok(EntryProtectionReport { root: self.root.clone(), paths })
-    }
-
-    /// Reapply local protection from frozen metadata and checkout state.
-    ///
-    /// `protect_checkout` selects the whole lake for an immutable managed checkout.
-    /// Otherwise, only entries carrying `frozen` reasons and their artifact trees are protected.
-    /// Ignored paths are left untouched.
-    pub fn fix_local_protection(
-        &self, settings: &EntryDirectoryCheckSettings, protect_checkout: bool, dry_run: bool,
-    ) -> Result<EntryProtectionReport, EntryDirectoryError> {
-        self.require_existing_directory()?;
-        let paths = if protect_checkout {
-            self.local_protection_paths(settings)?
-        } else {
-            self.frozen_entry_protection_paths(settings)?
-        };
-        if !dry_run {
-            if protect_checkout {
-                self.set_readonly(settings)?;
-            } else {
-                self.fix_frozen_entry_protection(settings)?;
-            }
-        }
-        Ok(EntryProtectionReport { root: self.root.clone(), paths })
-    }
-
-    /// Add read-only checkout warnings to rendered entry files.
-    ///
-    /// The warning is written as a Markdown blockquote at the beginning of the body.
-    pub fn add_readonly_checkout_warnings(
-        &self, paths: &[PathBuf],
-    ) -> Result<(), EntryDirectoryError> {
-        trace!("add_readonly_checkout_warnings begin: root={}", self.root.display());
-        for path in paths {
-            let source = fs::read_to_string(path)?;
-            let source = add_readonly_checkout_warning(path, &source)?;
-            fs::write(path, source)
-                .map_err(|source| EntryDirectoryError::WriteFile { path: path.clone(), source })?;
-        }
-        Ok(())
-    }
+    // sirno:witness:glacier:end
 
     /// Generate Markdown link footers for this Sirno Lake entry directory.
     ///
@@ -1160,13 +1038,6 @@ impl EntryDirectory {
         self.process_generated_links_with_check_settings(settings, GenLinkOperation::Write)
     }
 
-    /// Generate Markdown link footers while allowing managed glacier entries to change.
-    pub fn generate_links_for_crystallization(
-        &self, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        self.process_generated_links_with_check_settings(settings, GenLinkOperation::WriteManaged)
-    }
-
     /// Check which generated Markdown link footers would change with ignored paths.
     ///
     /// Ignored paths are relative to the entry directory root.
@@ -1192,10 +1063,8 @@ impl EntryDirectory {
     ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
         let check_settings = EntryDirectoryCheckSettings {
             render: false,
-            structural_render: StructuralRenderSettings::default(),
-            meta_path: None,
             ignore: ignore.into_iter().collect(),
-            witness: None,
+            ..EntryDirectoryCheckSettings::default()
         };
         self.process_generated_links_inner(&check_settings, settings, operation)
     }
@@ -1242,9 +1111,6 @@ impl EntryDirectory {
             let rendered = Entry::replace_markdown_body(&source, &body)?;
             if rendered != source {
                 if operation.writes() {
-                    if !operation.allows_entry_write(entry) {
-                        return Err(EntryDirectoryError::FrozenEntryProtected(entry.id.clone()));
-                    }
                     fs::write(path, rendered).map_err(|source| EntryDirectoryError::WriteFile {
                         path: path.to_path_buf(),
                         source,
@@ -1283,10 +1149,8 @@ impl EntryDirectory {
         trace!("delete_gen_link_entry_directory begin: root={}", self.root.display());
         let check_settings = EntryDirectoryCheckSettings {
             render: false,
-            structural_render: StructuralRenderSettings::default(),
-            meta_path: None,
             ignore: ignore.into_iter().collect(),
-            witness: None,
+            ..EntryDirectoryCheckSettings::default()
         };
         let checked = self.check_with_settings(CheckMode::Edit, &check_settings)?;
         if checked.has_errors() {
@@ -1302,9 +1166,6 @@ impl EntryDirectory {
             let body = GeneratedLinkBody::new(&entry.body).delete()?;
             let rendered = Entry::replace_markdown_body(&source, &body)?;
             if rendered != source {
-                if entry.metadata.meta.frozen.is_some() {
-                    return Err(EntryDirectoryError::FrozenEntryProtected(entry.id.clone()));
-                }
                 fs::write(path, rendered).map_err(|source| EntryDirectoryError::WriteFile {
                     path: path.to_path_buf(),
                     source,
@@ -1381,50 +1242,6 @@ impl EntryDirectory {
     }
     // sirno:witness:entry-artifact:end
 
-    fn set_entry_frozen(
-        &self, id: &EntryAddress, frozen: bool,
-    ) -> Result<PathBuf, EntryDirectoryError> {
-        if !self.root.exists() {
-            return Err(EntryDirectoryError::MissingDirectory(self.root.clone()));
-        }
-        if !self.root.is_dir() {
-            return Err(EntryDirectoryError::NotDirectory(self.root.clone()));
-        }
-
-        let path = self.entry_file_path(id);
-        let source = fs::read_to_string(&path)?;
-        let mut entry = self.read_entry(id)?;
-        if frozen {
-            match &mut entry.metadata.meta.frozen {
-                | Some(marker) => marker.insert_reviewed(),
-                | None => entry.metadata.meta.frozen = Some(FrozenMarker::reviewed()),
-            }
-        } else if let Some(marker) = &mut entry.metadata.meta.frozen
-            && !marker.remove_reviewed()
-        {
-            entry.metadata.meta.frozen = None;
-        }
-        let still_frozen = entry.metadata.meta.frozen.is_some();
-        let rendered = entry.to_markdown()?;
-        if !frozen {
-            melt_path_best_effort(&path)?;
-        }
-        if rendered != source {
-            set_path_writable(&path)?;
-            fs::write(&path, rendered)
-                .map_err(|source| EntryDirectoryError::WriteFile { path: path.clone(), source })?;
-        }
-
-        if frozen || still_frozen {
-            freeze_path_best_effort(&path)?;
-            self.set_entry_artifact_writability(id, false)?;
-        } else {
-            set_path_writable(&path)?;
-            self.set_entry_artifact_writability(id, true)?;
-        }
-        Ok(path)
-    }
-
     fn prepare_target(&self, policy: EntryDirectoryWritePolicy) -> Result<(), EntryDirectoryError> {
         match policy {
             | EntryDirectoryWritePolicy::EmptyDirectory => {
@@ -1444,11 +1261,8 @@ impl EntryDirectory {
                     if !self.root.is_dir() {
                         return Err(EntryDirectoryError::NotDirectory(self.root.clone()));
                     }
-                    melt_path_best_effort(&self.root)?;
                     let settings = EntryDirectoryCheckSettings {
                         ignore,
-                        meta_path: None,
-                        witness: None,
                         ..EntryDirectoryCheckSettings::default()
                     };
                     self.remove_managed_entry_files(&settings)?;
@@ -1501,10 +1315,6 @@ impl EntryDirectory {
             {
                 return Err(EntryDirectoryError::CheckoutConflict(path));
             }
-            if !Self::is_managed_frozen_entry_file(&path)? {
-                return Err(EntryDirectoryError::UnmanagedGlacierPath(path));
-            }
-            melt_path_best_effort(&path)?;
             fs::remove_file(&path)?;
             changed.push(path);
         }
@@ -1545,9 +1355,7 @@ impl EntryDirectory {
             {
                 return Err(EntryDirectoryError::CheckoutConflict(path));
             }
-            if !Self::is_managed_frozen_entry_file(&path)? {
-                return Err(EntryDirectoryError::UnmanagedGlacierPath(path));
-            }
+            return Err(EntryDirectoryError::UnmanagedGlacierPath(path));
         }
         Ok(())
     }
@@ -1574,11 +1382,6 @@ impl EntryDirectory {
             if !owner.starts_with_domain(domain) {
                 continue;
             }
-            let owner_entry = self.entry_file_path(&owner);
-            if owner_entry.exists() && !Self::is_managed_frozen_entry_file(&owner_entry)? {
-                return Err(EntryDirectoryError::UnmanagedGlacierPath(owner_root));
-            }
-            melt_tree_best_effort(&owner_root)?;
             fs::remove_dir_all(&owner_root)?;
             changed.push(owner_root);
         }
@@ -1606,10 +1409,7 @@ impl EntryDirectory {
             if !owner.starts_with_domain(domain) {
                 continue;
             }
-            let owner_entry = self.entry_file_path(&owner);
-            if owner_entry.exists() && !Self::is_managed_frozen_entry_file(&owner_entry)? {
-                return Err(EntryDirectoryError::UnmanagedGlacierPath(owner_root));
-            }
+            return Err(EntryDirectoryError::UnmanagedGlacierPath(owner_root));
         }
         Ok(())
     }
@@ -1630,7 +1430,6 @@ impl EntryDirectory {
 
             let file_type = fs::symlink_metadata(&path)?.file_type();
             if relative_path == Path::new(ARTIFACT_DIRECTORY_NAME) && file_type.is_dir() {
-                melt_tree_best_effort(&path)?;
                 fs::remove_dir_all(&path)?;
                 continue;
             }
@@ -1648,7 +1447,6 @@ impl EntryDirectory {
                 && path.extension().and_then(|extension| extension.to_str()) == Some("md")
                 && Self::is_managed_entry_file(&path)?
             {
-                melt_path_best_effort(&path)?;
                 fs::remove_file(&path)?;
                 continue;
             }
@@ -1669,166 +1467,6 @@ impl EntryDirectory {
         Ok(RawEntry::from_markdown(id, &source).is_ok())
     }
 
-    fn is_frozen_entry_file(path: &Path) -> Result<bool, EntryDirectoryError> {
-        let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            return Ok(false);
-        };
-        let Ok(id) = EntryAddress::new(stem) else {
-            return Ok(false);
-        };
-        let source = fs::read_to_string(path)?;
-        Ok(RawEntry::from_markdown(id, &source)
-            .and_then(|entry| entry.entry_meta())
-            .map(|meta| meta.frozen.is_some())
-            .unwrap_or(false))
-    }
-
-    fn is_managed_frozen_entry_file(path: &Path) -> Result<bool, EntryDirectoryError> {
-        let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            return Ok(false);
-        };
-        let Ok(id) = EntryAddress::new(stem) else {
-            return Ok(false);
-        };
-        let source = fs::read_to_string(path)?;
-        Ok(RawEntry::from_markdown(id, &source)
-            .and_then(|entry| entry.entry_meta())
-            .map(|meta| meta.frozen.as_ref().is_some_and(|marker| marker.is_managed()))
-            .unwrap_or(false))
-    }
-
-    fn require_existing_directory(&self) -> Result<(), EntryDirectoryError> {
-        if !self.root.exists() {
-            return Err(EntryDirectoryError::MissingDirectory(self.root.clone()));
-        }
-        if !self.root.is_dir() {
-            return Err(EntryDirectoryError::NotDirectory(self.root.clone()));
-        }
-        Ok(())
-    }
-
-    fn local_protection_paths(
-        &self, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<Vec<PathBuf>, EntryDirectoryError> {
-        let mut paths = vec![self.root.clone()];
-        for path in sorted_recursive_paths(&self.root)? {
-            let relative_path =
-                path.strip_prefix(&self.root).map_err(|source| EntryDirectoryError::StripRoot {
-                    path: path.clone(),
-                    root: self.root.clone(),
-                    source,
-                })?;
-            if settings.ignores(relative_path) {
-                continue;
-            }
-            paths.push(path);
-        }
-        paths.sort();
-        paths.dedup();
-        Ok(paths)
-    }
-
-    fn frozen_entry_protection_paths(
-        &self, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<Vec<PathBuf>, EntryDirectoryError> {
-        let checked = self.check_with_settings(CheckMode::Edit, settings)?;
-        if checked.has_errors() {
-            return Err(EntryDirectoryError::InvalidEntryDirectory(self.root.clone()));
-        }
-
-        let mut paths = Vec::new();
-        for entry in checked.entries().iter().filter(|entry| entry.metadata.meta.frozen.is_some()) {
-            let path = checked
-                .entry_file_path(&entry.id)
-                .ok_or_else(|| EntryDirectoryError::MissingEntryFilePath(entry.id.clone()))?;
-            paths.push(path.to_path_buf());
-            self.push_entry_artifact_tree_paths(&entry.id, &mut paths)?;
-        }
-        paths.sort();
-        paths.dedup();
-        Ok(paths)
-    }
-
-    fn push_entry_artifact_tree_paths(
-        &self, id: &EntryAddress, paths: &mut Vec<PathBuf>,
-    ) -> Result<(), EntryDirectoryError> {
-        let owner_root = self.entry_artifact_directory(id);
-        if !owner_root.exists() {
-            return Ok(());
-        }
-        if !owner_root.is_dir() {
-            return Err(EntryDirectoryError::CheckoutConflict(owner_root));
-        }
-
-        paths.push(owner_root.clone());
-        paths.extend(sorted_recursive_paths(&owner_root)?);
-        Ok(())
-    }
-
-    fn fix_frozen_entry_protection(
-        &self, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<(), EntryDirectoryError> {
-        let checked = self.check_with_settings(CheckMode::Edit, settings)?;
-        if checked.has_errors() {
-            return Err(EntryDirectoryError::InvalidEntryDirectory(self.root.clone()));
-        }
-
-        for entry in checked.entries().iter().filter(|entry| entry.metadata.meta.frozen.is_some()) {
-            let path = checked
-                .entry_file_path(&entry.id)
-                .ok_or_else(|| EntryDirectoryError::MissingEntryFilePath(entry.id.clone()))?;
-            freeze_path_best_effort(path)?;
-            self.set_entry_artifact_writability(&entry.id, false)?;
-        }
-        Ok(())
-    }
-
-    fn set_writability(
-        &self, settings: &EntryDirectoryCheckSettings, writable: bool,
-    ) -> Result<(), EntryDirectoryError> {
-        self.require_existing_directory()?;
-
-        if writable {
-            melt_path_best_effort(&self.root)?;
-        }
-        self.set_child_writability(&self.root, settings, writable)?;
-        if !writable {
-            freeze_path_best_effort(&self.root)?;
-        }
-        Ok(())
-    }
-
-    fn set_child_writability(
-        &self, directory: &Path, settings: &EntryDirectoryCheckSettings, writable: bool,
-    ) -> Result<(), EntryDirectoryError> {
-        for path in sorted_directory_paths(directory)? {
-            let relative_path =
-                path.strip_prefix(&self.root).map_err(|source| EntryDirectoryError::StripRoot {
-                    path: path.clone(),
-                    root: self.root.clone(),
-                    source,
-                })?;
-            if settings.ignores(relative_path) {
-                continue;
-            }
-
-            let file_type = fs::symlink_metadata(&path)?.file_type();
-            if writable {
-                if self.is_frozen_managed_path(&path)? {
-                    continue;
-                }
-                melt_path_best_effort(&path)?;
-            }
-            if file_type.is_dir() {
-                self.set_child_writability(&path, settings, writable)?;
-            }
-            if !writable {
-                freeze_path_best_effort(&path)?;
-            }
-        }
-        Ok(())
-    }
-
     pub fn entry_file_path(&self, id: &EntryAddress) -> PathBuf {
         self.root.join(id.to_lake_relative_path())
     }
@@ -1841,69 +1479,11 @@ impl EntryDirectory {
         self.artifact_root().join(id.as_str())
     }
 
-    fn is_entry_file_path(&self, path: &Path) -> bool {
-        path.starts_with(&self.root)
-            && path.extension().and_then(|extension| extension.to_str()) == Some("md")
-    }
-
-    fn is_frozen_managed_path(&self, path: &Path) -> Result<bool, EntryDirectoryError> {
-        if self.is_entry_file_path(path) && Self::is_frozen_entry_file(path)? {
-            return Ok(true);
-        }
-
-        let artifact_root = self.artifact_root();
-        if let Ok(relative) = path.strip_prefix(&artifact_root) {
-            let Some(owner) = relative.components().next().and_then(|component| match component {
-                | Component::Normal(owner) => owner.to_str(),
-                | _ => None,
-            }) else {
-                return Ok(false);
-            };
-            let Ok(owner) = EntryAddress::new(owner) else {
-                return Ok(false);
-            };
-            let owner_entry = self.entry_file_path(&owner);
-            if !owner_entry.exists() {
-                return Ok(false);
-            }
-            return Self::is_frozen_entry_file(&owner_entry);
-        }
-
-        Ok(false)
-    }
-
-    fn set_entry_artifact_writability(
-        &self, id: &EntryAddress, writable: bool,
+    fn ensure_entry_artifacts_mutable(
+        &self, id: &EntryAddress, settings: &EntryDirectoryCheckSettings,
     ) -> Result<(), EntryDirectoryError> {
-        let owner_root = self.entry_artifact_directory(id);
-        if !owner_root.exists() {
-            return Ok(());
-        }
-        if !owner_root.is_dir() {
-            return Err(EntryDirectoryError::CheckoutConflict(owner_root));
-        }
-
-        let paths = sorted_recursive_paths(&owner_root)?;
-        if writable {
-            set_path_writable(&self.artifact_root())?;
-            set_path_writable(&owner_root)?;
-            for path in paths {
-                melt_path_best_effort(&path)?;
-            }
-            return Ok(());
-        }
-
-        for path in paths.iter().rev() {
-            freeze_path_best_effort(path)?;
-        }
-        freeze_path_best_effort(&owner_root)
-    }
-
-    fn ensure_entry_artifacts_mutable(&self, id: &EntryAddress) -> Result<(), EntryDirectoryError> {
-        let entry = self.read_entry(id)?;
-        if entry.metadata.meta.frozen.is_some() {
-            return Err(EntryDirectoryError::FrozenEntryProtected(id.clone()));
-        }
+        settings.ensure_project_owned(id)?;
+        self.read_entry(id)?;
         Ok(())
     }
 
@@ -1938,7 +1518,6 @@ impl EntryDirectory {
 enum GenLinkOperation {
     Check,
     Write,
-    WriteManaged,
 }
 
 impl GenLinkOperation {
@@ -1946,19 +1525,11 @@ impl GenLinkOperation {
         match self {
             | Self::Check => "check",
             | Self::Write => "write",
-            | Self::WriteManaged => "write-managed",
         }
     }
 
     fn writes(self) -> bool {
-        matches!(self, Self::Write | Self::WriteManaged)
-    }
-
-    fn allows_entry_write(self, entry: &Entry) -> bool {
-        match &entry.metadata.meta.frozen {
-            | None => true,
-            | Some(marker) => self == Self::WriteManaged && marker.is_managed(),
-        }
+        self == Self::Write
     }
 }
 
@@ -1972,54 +1543,33 @@ struct LoadedEntryDirectory {
     structural: StructuralSettings,
 }
 
+/// Metadata registries split by ownership scope.
+///
+/// Invariant: every glacier domain has its own registry,
+/// and the local registry excludes definitions inside glacier domains.
 #[derive(Debug)]
+// sirno:witness:glacier:begin
 struct EntryRegistryScopes {
     local: MetaRegistry,
-    managed_by_domain: BTreeMap<EntryAtom, MetaRegistry>,
+    glaciers: BTreeMap<EntryAtom, MetaRegistry>,
 }
 
 impl EntryRegistryScopes {
-    fn from_raw_entries(raw_entries: &[RawEntry]) -> Self {
-        let meta = MetaRegistry::from_raw_entries(raw_entries);
-        Self::from_registry_and_raw_entries(&meta, raw_entries)
-    }
-
-    fn from_registry_and_raw_entries(meta: &MetaRegistry, raw_entries: &[RawEntry]) -> Self {
-        let mut domains = BTreeSet::<EntryAtom>::new();
-        for entry in raw_entries {
-            if let Some(domain) = managed_glacier_domain(entry) {
-                domains.insert(domain);
-            }
-        }
-        let local = meta.without_domains(domains.iter());
-        let managed_by_domain = domains
-            .into_iter()
-            .map(|domain| {
-                let registry = meta.only_domain(&domain);
-                (domain, registry)
-            })
-            .collect();
-        Self { local, managed_by_domain }
+    fn new(meta: &MetaRegistry, glaciers: &BTreeSet<EntryAtom>) -> Self {
+        let local = meta.without_domains(glaciers.iter());
+        let glaciers =
+            glaciers.iter().map(|domain| (domain.clone(), meta.only_domain(domain))).collect();
+        Self { local, glaciers }
     }
 
     fn registry_for(&self, entry: &RawEntry) -> &MetaRegistry {
-        let Some(domain) = managed_glacier_domain(entry) else {
-            return &self.local;
-        };
-        self.managed_by_domain
-            .get(&domain)
-            .expect("managed glacier domain registry was built from the same raw entries")
+        self.glaciers
+            .iter()
+            .find(|(domain, _)| entry.id.starts_with_domain(domain))
+            .map_or(&self.local, |(_, registry)| registry)
     }
 }
-
-fn managed_glacier_domain(entry: &RawEntry) -> Option<EntryAtom> {
-    let meta = entry.entry_meta().ok()?;
-    if !meta.frozen.as_ref().is_some_and(|marker| marker.is_managed()) {
-        return None;
-    }
-    let domain = entry.id.as_str().split_once('.')?.0;
-    Some(EntryAtom::new(domain).expect("entry address segment is a valid atom"))
-}
+// sirno:witness:glacier:end
 
 impl LoadedEntryDirectory {
     fn load(
@@ -2118,7 +1668,10 @@ impl LoadedEntryDirectory {
         if let Some(path) = &settings.meta_path {
             meta.write(path)?;
         }
-        let registry_scopes = EntryRegistryScopes::from_raw_entries(&raw_entries);
+        let registry_scopes = EntryRegistryScopes::new(
+            &MetaRegistry::from_raw_entries(&raw_entries),
+            &settings.glaciers,
+        );
         let mut entries = Vec::new();
         for raw_entry in raw_entries {
             let id = raw_entry.id.clone();
@@ -2481,75 +2034,6 @@ fn collect_sorted_recursive_paths(
     Ok(())
 }
 
-fn add_readonly_checkout_warning(path: &Path, source: &str) -> Result<String, EntryDirectoryError> {
-    let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
-        return Err(EntryDirectoryError::CheckoutConflict(path.to_path_buf()));
-    };
-    let id = EntryAddress::new(stem)
-        .map_err(|_| EntryDirectoryError::CheckoutConflict(path.to_path_buf()))?;
-    let entry = RawEntry::from_markdown(id, source)?;
-    if entry.body.starts_with(READONLY_CHECKOUT_WARNING) {
-        return Ok(source.to_owned());
-    }
-    let body = format!("{READONLY_CHECKOUT_WARNING}{}", entry.body);
-    Ok(Entry::replace_markdown_body(source, &body)?)
-}
-
-fn freeze_path_best_effort(path: &Path) -> Result<(), EntryDirectoryError> {
-    set_path_writable_flag(path, false)?;
-    if let Err(source) = FrozenPath::new(path).freeze() {
-        trace!("immutable freeze unavailable: path={} error={source}", path.display());
-    }
-    Ok(())
-}
-
-fn melt_path_best_effort(path: &Path) -> Result<(), EntryDirectoryError> {
-    if let Err(source) = FrozenPath::new(path).melt() {
-        trace!("immutable melt unavailable: path={} error={source}", path.display());
-    }
-    set_path_writable(path)
-}
-
-fn melt_tree_best_effort(root: &Path) -> Result<(), EntryDirectoryError> {
-    for path in sorted_recursive_paths(root)?.iter().rev() {
-        melt_path_best_effort(path)?;
-    }
-    melt_path_best_effort(root)
-}
-
-fn set_path_writable(path: &Path) -> Result<(), EntryDirectoryError> {
-    set_path_writable_flag(path, true)
-}
-
-fn set_path_writable_flag(path: &Path, writable: bool) -> Result<(), EntryDirectoryError> {
-    let metadata = fs::symlink_metadata(path)?;
-    if metadata.file_type().is_symlink() {
-        return Ok(());
-    }
-    let mut permissions = metadata.permissions();
-    set_permissions_writable(&mut permissions, metadata.file_type().is_dir(), writable);
-    fs::set_permissions(path, permissions)?;
-    Ok(())
-}
-
-#[cfg(unix)]
-fn set_permissions_writable(permissions: &mut fs::Permissions, is_directory: bool, writable: bool) {
-    let mode = permissions.mode();
-    let next = if writable {
-        if is_directory { mode | 0o700 } else { mode | 0o600 }
-    } else {
-        mode & !0o222
-    };
-    permissions.set_mode(next);
-}
-
-#[cfg(not(unix))]
-fn set_permissions_writable(
-    permissions: &mut fs::Permissions, _is_directory: bool, writable: bool,
-) {
-    permissions.set_readonly(!writable);
-}
-
 /// Error raised before an entry directory can be checked.
 #[derive(Debug, Error)]
 pub enum EntryDirectoryError {
@@ -2617,9 +2101,16 @@ pub enum EntryDirectoryError {
     /// Generated-link operations require a clean enough entry directory.
     #[error("entry directory must pass checks before changing generated links: {0}")]
     InvalidEntryDirectory(PathBuf),
-    /// A command attempted to change an entry marked as frozen.
-    #[error("entry `{0}` is frozen; run `sirno melt {0}` before changing it")]
-    FrozenEntryProtected(EntryAddress),
+    /// A command attempted to change an entry owned by crystallization.
+    #[error(
+        "entry `{id}` belongs to glacier `{domain}`; run `sirno upstream update {domain}` instead"
+    )]
+    GlacierEntryProtected {
+        /// Entry address inside the glacier.
+        id: EntryAddress,
+        /// Glacier domain that owns the entry.
+        domain: EntryAtom,
+    },
     /// Crystallization tried to write an entry outside the selected glacier domain.
     #[error("glacier entry `{id}` is outside glacier domain `{domain}`")]
     GlacierEntryOutsideDomain {
@@ -2628,11 +2119,8 @@ pub enum EntryDirectoryError {
         /// Entry address outside the domain.
         id: EntryAddress,
     },
-    /// Crystallization tried to write an entry without managed protection.
-    #[error("glacier entry `{0}` must carry frozen reason `managed`")]
-    GlacierEntryNotManaged(EntryAddress),
-    /// A path inside a glacier is not managed by crystallization.
-    #[error("glacier contains unmanaged path: {0}")]
+    /// A project-owned path occupies a domain that crystallization does not own yet.
+    #[error("glacier domain contains a project-owned path: {0}")]
     UnmanagedGlacierPath(PathBuf),
     /// A parsed entry had no file path in the directory report.
     #[error("entry `{0}` has no source file path")]
@@ -2865,14 +2353,19 @@ Body.
     }
     // sirno:witness:witness-lookup:end
 
+    fn glacier_settings(domain: &str) -> EntryDirectoryCheckSettings {
+        EntryDirectoryCheckSettings {
+            glaciers: BTreeSet::from([EntryAtom::new(domain).unwrap()]),
+            ..EntryDirectoryCheckSettings::default()
+        }
+    }
+
     #[test]
-    fn replaces_only_managed_glacier_entries() {
+    fn replaces_glacier_only_in_empty_or_owned_domain() {
         let temp = tempfile::tempdir().unwrap();
         let directory = entry_directory(temp.path());
         let domain = EntryAtom::new("core").unwrap();
-        let mut metadata =
-            crate::entry::seed_intrinsic_metadata("Design", "Managed upstream entry.").unwrap();
-        metadata.meta.frozen = Some(FrozenMarker::managed());
+        let metadata = crate::entry::seed_intrinsic_metadata("Design", "Upstream entry.").unwrap();
         let entry = Entry::new(EntryAddress::new("core.design").unwrap(), metadata, "Body.\n");
         let artifact = EntryArtifact::new(
             EntryAddress::new("core.design").unwrap(),
@@ -2893,13 +2386,18 @@ Body.
         assert!(temp.path().join("core/design.md").exists());
         assert!(temp.path().join(".artifacts/core.design/logo.bin").exists());
 
+        directory.replace_glacier(&domain, &[], &[], &glacier_settings("core")).unwrap();
+
+        assert!(!temp.path().join("core").exists());
+        assert!(!temp.path().join(".artifacts/core.design").exists());
+
         write_entry(
             temp.path(),
             "core/local.md",
             "\
 ---
 name: Local
-desc: Unmanaged local entry.
+desc: Project-owned local entry.
 ---
 
 Body.
@@ -2912,67 +2410,6 @@ Body.
         assert!(
             matches!(error, EntryDirectoryError::UnmanagedGlacierPath(path) if path.ends_with("core/local.md"))
         );
-    }
-
-    #[test]
-    fn melt_preserves_managed_frozen_reason() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "core/name.md",
-            "\
----
-core.name: Name
-core.desc: The required title field.
-meta:
-  frozen:
-    - managed
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-        );
-        write_entry(
-            temp.path(),
-            "core/desc.md",
-            "\
----
-core.name: Description
-core.desc: The required summary field.
-meta:
-  frozen:
-    - managed
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-        );
-        write_entry(
-            temp.path(),
-            "core/design.md",
-            "\
----
-core.name: Design
-core.desc: Managed upstream entry.
-meta:
-  frozen:
-    - reviewed
-    - managed
----
-
-Body.
-",
-        );
-        let directory = entry_directory(temp.path());
-        directory.melt_entry(&EntryAddress::new("core.design").unwrap()).unwrap();
-
-        let source = fs::read_to_string(temp.path().join("core/design.md")).unwrap();
-        assert!(!source.contains("reviewed"));
-        assert!(source.contains("  - managed"));
-        let entry = directory.read_entry(&EntryAddress::new("core.design").unwrap()).unwrap();
-        assert!(entry.metadata.meta.frozen.as_ref().is_some_and(|marker| marker.is_managed()));
     }
 
     #[test]
@@ -2992,9 +2429,6 @@ Body.
 ---
 core.name: Name
 core.desc: The required title field.
-meta:
-  frozen:
-    - managed
 meta.type: \"intrinsic\"
 ---
 
@@ -3004,9 +2438,6 @@ Body.
 ---
 core.name: Description
 core.desc: The required summary field.
-meta:
-  frozen:
-    - managed
 meta.type: \"intrinsic\"
 ---
 
@@ -3016,9 +2447,6 @@ Body.
 ---
 core.name: Design
 core.desc: Managed upstream entry.
-meta:
-  frozen:
-    - managed
 ---
 
 Body.
@@ -3027,7 +2455,9 @@ Body.
         write_entry(&reservoir, "core/name.md", core_name_source);
         write_entry(&reservoir, "core/desc.md", core_desc_source);
         write_entry(&reservoir, "core/design.md", core_design_source);
-        let report = entry_directory(reservoir).check(CheckMode::Review).unwrap();
+        let settings = glacier_settings("core");
+        let report =
+            entry_directory(reservoir).check_with_settings(CheckMode::Review, &settings).unwrap();
         assert!(report.is_clean(), "{report:?}");
 
         write_entry_without_intrinsics(&projection, "local.md", local_source);
@@ -3036,7 +2466,7 @@ Body.
         write_entry_without_intrinsics(&projection, "core/design.md", core_design_source);
 
         let entries = entry_directory(projection)
-            .read_entries_with_registry(report.meta(), Vec::<PathBuf>::new())
+            .read_entries_with_registry(report.meta(), &settings)
             .unwrap();
 
         assert_eq!(entries.len(), 4);
@@ -3229,20 +2659,31 @@ Body.
         fs::write(&source, [0, 1, 2, 3]).unwrap();
         let directory = entry_directory(temp.path());
         let id = EntryAddress::new("core.design").unwrap();
+        let settings = EntryDirectoryCheckSettings::default();
 
         let added = directory
-            .add_entry_artifact(&id, &source, &EntryArtifactPath::new("images/logo.bin").unwrap())
+            .add_entry_artifact(
+                &id,
+                &source,
+                &EntryArtifactPath::new("images/logo.bin").unwrap(),
+                &settings,
+            )
             .unwrap();
         let renamed = directory
             .rename_entry_artifact(
                 &id,
                 &EntryArtifactPath::new("images/logo.bin").unwrap(),
                 &EntryArtifactPath::new("assets/logo.bin").unwrap(),
+                &settings,
             )
             .unwrap();
         let artifacts = directory.read_entry_artifacts(&id).unwrap();
         let removed = directory
-            .remove_entry_artifact(&id, &EntryArtifactPath::new("assets/logo.bin").unwrap())
+            .remove_entry_artifact(
+                &id,
+                &EntryArtifactPath::new("assets/logo.bin").unwrap(),
+                &settings,
+            )
             .unwrap();
 
         assert_eq!(added, temp.path().join(".artifacts/core.design/images/logo.bin"));
@@ -3256,7 +2697,7 @@ Body.
     }
 
     #[test]
-    fn artifact_operations_protect_frozen_dotted_entry_addresses() {
+    fn artifact_operations_protect_glacier_entries() {
         let temp = tempfile::tempdir().unwrap();
         write_entry(
             temp.path(),
@@ -3274,14 +2715,21 @@ Body.
         fs::write(&source, [0, 1, 2, 3]).unwrap();
         let directory = entry_directory(temp.path());
         let id = EntryAddress::new("core.design").unwrap();
-        directory.freeze_entry(&id).unwrap();
 
         let error = directory
-            .add_entry_artifact(&id, &source, &EntryArtifactPath::new("images/logo.bin").unwrap())
+            .add_entry_artifact(
+                &id,
+                &source,
+                &EntryArtifactPath::new("images/logo.bin").unwrap(),
+                &glacier_settings("core"),
+            )
             .unwrap_err();
 
-        assert!(matches!(error, EntryDirectoryError::FrozenEntryProtected(path) if path == id));
-        directory.clear_local_protection(&EntryDirectoryCheckSettings::default(), false).unwrap();
+        assert!(matches!(
+            error,
+            EntryDirectoryError::GlacierEntryProtected { id: path, domain }
+                if path == id && domain.as_str() == "core"
+        ));
     }
 
     #[test]
@@ -3804,6 +3252,25 @@ Body.
     }
 
     #[test]
+    fn rename_entry_refuses_glacier_entries() {
+        let temp = tempfile::tempdir().unwrap();
+        let directory = entry_directory(temp.path());
+
+        let error = directory
+            .rename_entry(
+                &EntryAddress::new("core.design").unwrap(),
+                &EntryAddress::new("design").unwrap(),
+                &glacier_settings("core"),
+            )
+            .unwrap_err();
+
+        assert!(matches!(
+            error,
+            EntryDirectoryError::GlacierEntryProtected { id, .. } if id.as_str() == "core.design"
+        ));
+    }
+
+    #[test]
     fn rename_entry_refuses_existing_destination() {
         let temp = tempfile::tempdir().unwrap();
         write_entry(
@@ -3879,131 +3346,6 @@ Body.
     }
 
     #[test]
-    fn freeze_entry_file_writes_marker_and_removes_write_permission() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "alpha.md",
-            "\
----
-name: Alpha
-desc: Alpha entry.
----
-
-Body.
-",
-        );
-
-        let path = entry_directory(temp.path())
-            .freeze_entry(&EntryAddress::new("alpha").unwrap())
-            .unwrap();
-        let source = fs::read_to_string(&path).unwrap();
-
-        assert!(source.contains("meta:\n  frozen:\n    - reviewed\n"));
-        assert_path_readonly(&path);
-    }
-
-    #[test]
-    fn set_writable_preserves_frozen_entry_permission() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "alpha.md",
-            "\
----
-name: Alpha
-desc: Alpha entry.
----
-
-Body.
-",
-        );
-        let settings = EntryDirectoryCheckSettings::default();
-        let directory = entry_directory(temp.path());
-        let path = directory.freeze_entry(&EntryAddress::new("alpha").unwrap()).unwrap();
-
-        directory.set_writable(&settings).unwrap();
-
-        assert_path_readonly(&path);
-        directory.melt_entry(&EntryAddress::new("alpha").unwrap()).unwrap();
-    }
-
-    #[test]
-    fn melt_entry_file_removes_marker_and_restores_write_permission() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "alpha.md",
-            "\
----
-name: Alpha
-desc: Alpha entry.
-meta:
-  frozen:
-    - reviewed
----
-
-Body.
-",
-        );
-        let path = entry_directory(temp.path())
-            .freeze_entry(&EntryAddress::new("alpha").unwrap())
-            .unwrap();
-
-        entry_directory(temp.path()).melt_entry(&EntryAddress::new("alpha").unwrap()).unwrap();
-        let source = fs::read_to_string(&path).unwrap();
-
-        assert!(!source.contains("frozen:\n"));
-        assert_path_writable(&path);
-    }
-
-    #[test]
-    fn generate_links_refuses_to_change_frozen_entry() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "alpha.md",
-            "\
----
-name: Alpha
-desc: Alpha entry.
-meta:
-  frozen:
-    - reviewed
-kind:
-  - beta
----
-
-Body.
-",
-        );
-        write_entry(
-            temp.path(),
-            "beta.md",
-            "\
----
-name: Beta
-desc: Beta entry.
----
-
-Body.
-",
-        );
-        write_structural_field_entries(temp.path(), &[FIELD_KIND]);
-
-        let error = entry_directory(temp.path())
-            .generate_links(&structural_settings([(
-                FIELD_KIND,
-                render_settings(true, false, false),
-            )]))
-            .unwrap_err();
-
-        assert!(
-            matches!(error, EntryDirectoryError::FrozenEntryProtected(id) if id.as_str() == "alpha")
-        );
-    }
-
-    #[test]
     fn replace_entry_directory_preserves_ignored_paths() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("docs");
@@ -4028,14 +3370,13 @@ Body.
     }
 
     #[test]
-    fn replace_entry_directory_replaces_readonly_artifact_tree() {
+    fn replace_entry_directory_replaces_artifact_tree() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("docs");
         fs::create_dir_all(root.join(ARTIFACT_DIRECTORY_NAME).join("old")).unwrap();
         fs::write(root.join("old.md"), "---\nname: Old\ndesc: Old.\n---\n").unwrap();
         fs::write(root.join(ARTIFACT_DIRECTORY_NAME).join("old").join("note.txt"), "old").unwrap();
         let directory = entry_directory(&root);
-        directory.set_readonly(&EntryDirectoryCheckSettings::default()).unwrap();
         let metadata = crate::entry::seed_intrinsic_metadata("New", "New entry.").unwrap();
         let entry = Entry::new(EntryAddress::new("new").unwrap(), metadata, "Body.\n");
         let artifact = EntryArtifact::new(
@@ -4075,132 +3416,6 @@ Body.
 
         assert!(matches!(error, EntryDirectoryError::CheckoutConflict(_)));
         assert!(root.join("2026-05-12.md").exists());
-    }
-
-    #[test]
-    fn readonly_entry_directory_can_be_made_writable_again() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("docs");
-        entry_directory(&root).init().unwrap();
-        let settings = EntryDirectoryCheckSettings::default();
-        let entry_path = root.join("concept.md");
-
-        entry_directory(&root).set_readonly(&settings).unwrap();
-        let entry_was_immutable = FrozenPath::new(&entry_path).is_frozen().unwrap_or(false);
-        let root_was_immutable = FrozenPath::new(&root).is_frozen().unwrap_or(false);
-        assert!(fs::metadata(&entry_path).unwrap().permissions().readonly());
-        assert!(fs::metadata(&root).unwrap().permissions().readonly());
-
-        entry_directory(&root).set_writable(&settings).unwrap();
-        assert!(!fs::metadata(&entry_path).unwrap().permissions().readonly());
-        assert!(!fs::metadata(&root).unwrap().permissions().readonly());
-        if entry_was_immutable {
-            assert!(!FrozenPath::new(&entry_path).is_frozen().unwrap());
-        }
-        if root_was_immutable {
-            assert!(!FrozenPath::new(&root).is_frozen().unwrap());
-        }
-    }
-
-    #[test]
-    fn clear_local_protection_keeps_frozen_marker() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "alpha.md",
-            "\
----
-name: Alpha
-desc: Alpha entry.
----
-
-Body.
-",
-        );
-        let directory = entry_directory(temp.path());
-        let path = directory.freeze_entry(&EntryAddress::new("alpha").unwrap()).unwrap();
-
-        let report = directory
-            .clear_local_protection(&EntryDirectoryCheckSettings::default(), false)
-            .unwrap();
-        let source = fs::read_to_string(&path).unwrap();
-
-        assert!(source.contains("meta:\n  frozen:\n    - reviewed\n"));
-        assert_path_writable(&path);
-        assert!(report.paths().contains(&path));
-    }
-
-    #[test]
-    fn fix_local_protection_reapplies_frozen_entry_permissions() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "alpha.md",
-            "\
----
-name: Alpha
-desc: Alpha entry.
----
-
-Body.
-",
-        );
-        let directory = entry_directory(temp.path());
-        let id = EntryAddress::new("alpha").unwrap();
-        let path = directory.freeze_entry(&id).unwrap();
-        directory.clear_local_protection(&EntryDirectoryCheckSettings::default(), false).unwrap();
-
-        let report = directory
-            .fix_local_protection(&EntryDirectoryCheckSettings::default(), false, false)
-            .unwrap();
-
-        assert_path_readonly(&path);
-        assert!(report.paths().contains(&path));
-        directory.clear_local_protection(&EntryDirectoryCheckSettings::default(), false).unwrap();
-    }
-
-    #[test]
-    fn fix_local_protection_can_repair_readonly_checkout_state() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("docs");
-        entry_directory(&root).init().unwrap();
-        let settings = EntryDirectoryCheckSettings::default();
-        let entry_path = root.join("concept.md");
-
-        let report = entry_directory(&root).fix_local_protection(&settings, true, false).unwrap();
-
-        assert_path_readonly(&root);
-        assert_path_readonly(&entry_path);
-        assert!(report.paths().contains(&root));
-        assert!(report.paths().contains(&entry_path));
-        entry_directory(&root).clear_local_protection(&settings, false).unwrap();
-    }
-
-    #[test]
-    fn readonly_checkout_warning_is_visible_body_quote() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("docs");
-        let metadata = crate::entry::seed_intrinsic_metadata("New", "New entry.").unwrap();
-        let entry = Entry::new(EntryAddress::new("new").unwrap(), metadata, "Body.\n");
-        let mut entries = Entry::default_seed_entries().unwrap();
-        entries.push(entry.clone());
-        let paths = entry_directory(&root)
-            .write(&entries, EntryDirectoryWritePolicy::EmptyDirectory)
-            .unwrap();
-
-        entry_directory(&root).add_readonly_checkout_warnings(&paths).unwrap();
-        let source = fs::read_to_string(root.join("new.md")).unwrap();
-        let checked = entry_directory(&root).check(CheckMode::Review).unwrap();
-
-        assert!(source.contains(
-            "\n---\n\n> This file is a read-only Sirno managed checkout.\n\
-             > Do not edit it by hand.\n\nBody.\n"
-        ));
-        let checked_entry =
-            checked.entries().iter().find(|entry| entry.id.as_str() == "new").unwrap();
-        assert_eq!(checked_entry.metadata, entry.metadata);
-        assert!(checked_entry.body.starts_with(READONLY_CHECKOUT_WARNING));
-        assert!(checked_entry.body.ends_with("Body.\n"));
     }
 
     #[test]
@@ -4451,21 +3666,5 @@ Body.
             .unwrap_err();
 
         assert!(matches!(error, EntryDirectoryError::InvalidEntryDirectory(_)));
-    }
-
-    fn assert_path_readonly(path: &Path) {
-        let permissions = fs::metadata(path).unwrap().permissions();
-        #[cfg(unix)]
-        assert_eq!(permissions.mode() & 0o222, 0);
-        #[cfg(not(unix))]
-        assert!(permissions.readonly());
-    }
-
-    fn assert_path_writable(path: &Path) {
-        let permissions = fs::metadata(path).unwrap().permissions();
-        #[cfg(unix)]
-        assert_ne!(permissions.mode() & 0o222, 0);
-        #[cfg(not(unix))]
-        assert!(!permissions.readonly());
     }
 }

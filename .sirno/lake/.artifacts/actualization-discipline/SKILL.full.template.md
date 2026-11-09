@@ -26,7 +26,7 @@ This full skill text is served as `sirno://skills/sirno-actualizer`.
 Read `sirno://skills/sirno-editor` once for the active project context before doing skill work.
 Reuse a current read from that context.
 Follow its project binding, orientation, entry-writing, evidence, configuration,
-documentation, validation, Tide, frozen-entry, and staging procedure for the requested scope.
+documentation, validation, Tide, and staging procedure for the requested scope.
 This resource supplies the directional decisions below.
 
 If the shared resource is unavailable, reuse a prior read from the same project context.
@@ -36,7 +36,7 @@ until the shared source is available.
 ## Directional Decisions
 
 1. Identify the governing claim.
-   Use the entry that states the design, whether frozen or mutable.
+   Use the entry that states the design.
    If repository evidence reveals a durable fact that the lake does not yet name,
    use the internalizer to record it before the repository change settles.
    If the design remains unresolved, report the missing claim and defer dependent edits.

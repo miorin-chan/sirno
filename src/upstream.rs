@@ -2,7 +2,7 @@
 //! Upstream lake resolution and crystallization.
 //!
 //! Upstream lakes are Git-backed Sirno projects declared by the current project.
-//! Crystallization materializes each upstream lake into a managed glacier.
+//! Crystallization materializes each upstream lake into a glacier owned by crystallization.
 // sirno:witness:upstream:end
 
 use std::collections::BTreeSet;
@@ -22,7 +22,7 @@ use crate::anchor::SIRNO_CONTROL_DIR_NAME;
 use crate::artifact::{ARTIFACT_DIRECTORY_NAME, EntryArtifact, EntryArtifactPath};
 use crate::check::CheckMode;
 use crate::config::{SirnoConfig, UpstreamRef, UpstreamSettings};
-use crate::entry::{Entry, FrozenMarker, RawEntry};
+use crate::entry::{Entry, RawEntry};
 use crate::identifier::{EntryAddress, EntryAtom};
 use crate::lake::{EntryDirectory, EntryDirectoryCheckSettings, GlacierReport};
 use crate::meta::MetaRegistry;
@@ -604,9 +604,6 @@ fn read_glacier(
 
     let mut entries = Vec::new();
     for entry in checked.entries().iter().filter(|entry| entry.id.starts_with_domain(domain)) {
-        if !entry.metadata.meta.frozen.as_ref().is_some_and(|marker| marker.is_managed()) {
-            return Ok(Some(LoadedUpstreamFiles { entries: Vec::new(), artifacts: Vec::new() }));
-        }
         let mut entry = entry.clone();
         entry.body = strip_generated_footer_for_import(&entry.body)?;
         entries.push(entry);
@@ -803,10 +800,6 @@ fn rebase_entry_for_glacier(entry: &mut Entry, domain: &EntryAtom, meta: &MetaRe
     rebase_structural_fields(entry, domain, meta);
     entry.id = entry.id.under_domain(domain);
     rebase_structural_targets(entry, domain);
-    match &mut entry.metadata.meta.frozen {
-        | Some(marker) => marker.insert_managed(),
-        | None => entry.metadata.meta.frozen = Some(FrozenMarker::managed()),
-    }
 }
 
 fn rebase_intrinsic_fields(entry: &mut Entry, domain: &EntryAtom, meta: &MetaRegistry) {
@@ -1363,9 +1356,6 @@ belongs:
 ---
 name: Design
 desc: Upstream design entry.
-meta:
-  frozen:
-    - reviewed
 {belongs_field}\
 ---
 
@@ -1433,13 +1423,10 @@ Body.
         let design = fs::read_to_string(project_root.join("lake/core/design.md")).unwrap();
         assert!(design.contains("core.name: Design"));
         assert!(design.contains("core.desc: Upstream design entry."));
-        assert!(design.contains("  - reviewed"));
-        assert!(design.contains("  - managed"));
+        assert!(!design.contains("meta:"));
         assert!(design.contains("core.belongs:\n  - core.alpha"));
         for entry in ["alpha", "belongs", "desc", "design", "name"] {
-            let source =
-                fs::read_to_string(project_root.join(format!("lake/core/{entry}.md"))).unwrap();
-            assert!(source.contains("  - managed"), "{entry} was not managed");
+            assert!(project_root.join(format!("lake/core/{entry}.md")).exists(), "{entry}");
         }
         let name = fs::read_to_string(project_root.join("lake/core/name.md")).unwrap();
         assert!(name.contains("meta.type: \"intrinsic\""));
@@ -1568,7 +1555,6 @@ Body.
             let source =
                 fs::read_to_string(project_root.join(format!("lake/core/{entry}.md"))).unwrap();
             assert!(source.contains("meta.type: \"intrinsic\""));
-            assert!(source.contains("  - managed"), "{entry} was not managed");
         }
         assert!(!project_root.join("lake/core/alpha.md").exists());
         let meta = fs::read_to_string(project_root.join(".sirno/meta.toml")).unwrap();

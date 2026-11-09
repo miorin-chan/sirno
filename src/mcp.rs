@@ -247,20 +247,6 @@ impl SirnoMcpServer {
         result(self.context.entry_rename(params.old_id, params.new_id))
     }
 
-    /// Freeze one current lake entry and make its file read-only.
-    #[tool(name = "sirno_entry_freeze")]
-    fn entry_freeze(
-        &self, Parameters(params): Parameters<EntryAddressOnlyParams>,
-    ) -> McpToolResult {
-        result(self.context.entry_freeze(params.id))
-    }
-
-    /// Melt one Sirno Lake Markdown entry and make its file writable.
-    #[tool(name = "sirno_entry_melt")]
-    fn entry_melt(&self, Parameters(params): Parameters<EntryAddressOnlyParams>) -> McpToolResult {
-        result(self.context.entry_melt(params.id))
-    }
-
     /// Show filesystem paths related to one entry.
     #[tool(name = "sirno_entry_path")]
     fn entry_paths(&self, Parameters(params): Parameters<EntryPathsParams>) -> McpToolResult {
@@ -857,8 +843,6 @@ mod tests {
         "sirno_entry_artifact_list",
         "sirno_entry_artifact_remove",
         "sirno_entry_artifact_rename",
-        "sirno_entry_freeze",
-        "sirno_entry_melt",
         "sirno_entry_new",
         "sirno_entry_path",
         "sirno_entry_query",

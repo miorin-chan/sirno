@@ -12,7 +12,6 @@ pub mod check;
 pub mod config;
 pub mod surface;
 pub mod entry;
-pub mod freeze;
 pub mod identifier;
 pub mod lake;
 pub mod mcp;
@@ -47,9 +46,8 @@ pub use crate::config::{
 };
 pub use crate::entry::{
     Entry, EntryIntrinsicFields, EntryMeta, EntryMetaType, EntryMetadata, EntryParseError,
-    EntryStructuralFields, FROZEN_FIELD, FrozenMarker, META_FIELD, RawEntry,
+    EntryStructuralFields, META_FIELD, RawEntry,
 };
-pub use crate::freeze::{FreezeError, FrozenPath};
 pub use crate::identifier::{EntryAddress, EntryAddressError, EntryAtom, EntryAtomError};
 pub use crate::lake::{
     EntryDirectory, EntryDirectoryCheckSettings, EntryDirectoryError, EntryDirectoryReport,

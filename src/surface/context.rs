@@ -22,9 +22,9 @@ use crate::surface::dto::{
     CharmShowResult, ConfigCommentResult, CwdResult, EntryFileResult, EntryNewRequest,
     EntryPathsRequest, EntryReadMetadataFields, EntryReadMetadataValue, EntryReadRequest,
     EntryReadResult, EntryRenameResult, LakeCheckResult, LakeInitRequest, LakeInitResult,
-    LocalProtectionResult, MistIntakeResult, MistStatusResult, MovePathResult, PathRecord,
-    QueryColumn, QueryColumnSelection, QueryColumns, QueryRequest, QueryResponse, QueryResults,
-    QueryRun, RenderResult, RgRequest, RgResult, SkillResourceContext, SkillWrapperRecord,
+    MistIntakeResult, MistStatusResult, MovePathResult, PathRecord, QueryColumn,
+    QueryColumnSelection, QueryColumns, QueryRequest, QueryResponse, QueryResults, QueryRun,
+    RenderResult, RgRequest, RgResult, SkillResourceContext, SkillWrapperRecord,
     SkillWrapperResult, SpellListResult, SpellRecord, StatusAnchor, StatusBlockers,
     StatusCheckPolicy, StatusRequest, StatusResult, StatusTide, StructuralEdgeStatus,
     StructuralFieldStatus, StructuralFilter, StructuralStateFilter, StructuralTarget,
@@ -326,59 +326,6 @@ impl SurfaceContext {
         })
     }
 
-    /// Freeze one current lake entry and make its file read-only.
-    pub fn entry_freeze(&self, id: EntryAddress) -> Result<EntryFileResult, CommandError> {
-        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
-        let directory = EntryDirectory::new(&lake);
-        directory.read_entry(&id)?;
-        let path = directory.freeze_entry(&id)?;
-        Ok(EntryFileResult {
-            ok: true,
-            id: id.to_string(),
-            path: display_path(&path),
-            message: format!("froze entry {id} at {}", path.display()),
-        })
-    }
-
-    /// Melt one Sirno Lake Markdown entry and make its file writable.
-    pub fn entry_melt(&self, id: EntryAddress) -> Result<EntryFileResult, CommandError> {
-        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
-        let path = EntryDirectory::new(&lake).melt_entry(&id)?;
-        Ok(EntryFileResult {
-            ok: true,
-            id: id.to_string(),
-            path: display_path(&path),
-            message: format!("melted entry {id} at {}", path.display()),
-        })
-    }
-
-    /// Clear all Sirno local filesystem protection in the active lake.
-    pub fn entry_melt_unsafe_all(
-        &self, dry_run: bool,
-    ) -> Result<LocalProtectionResult, CommandError> {
-        let (lake, mut settings) =
-            resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
-        settings.render = false;
-        settings.witness = None;
-        let report = EntryDirectory::new(&lake).clear_local_protection(&settings, dry_run)?;
-        Ok(local_protection_result(report.root(), report.paths(), dry_run, "clear"))
-    }
-
-    /// Reapply Sirno local filesystem protection from frozen metadata.
-    pub fn entry_freeze_fix_all(
-        &self, dry_run: bool,
-    ) -> Result<LocalProtectionResult, CommandError> {
-        let config = SirnoConfig::from_file(&self.config_path)?;
-        let lake = resolve_lake_path(self.lake_path.as_deref(), &self.config_path, &config);
-        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
-        settings.render = false;
-        settings.witness = None;
-        let upstream_path = UpstreamFile::path_for_config(&self.config_path);
-        let _upstream_file = UpstreamFile::from_file_if_exists(upstream_path)?;
-        let report = EntryDirectory::new(&lake).fix_local_protection(&settings, false, dry_run)?;
-        Ok(local_protection_result(report.root(), report.paths(), dry_run, "repair"))
-    }
-
     /// Query entries and return an MCP-friendly JSON result.
     pub fn entry_query(&self, request: QueryRequest) -> Result<QueryResponse, CommandError> {
         match self.query_entries(request)? {
@@ -442,12 +389,12 @@ impl SurfaceContext {
         &self, request: UpstreamAddRequest,
     ) -> Result<UpstreamCrystallizeReport, CommandError> {
         let mut config = SirnoConfig::from_file(&self.config_path)?;
-        config.upstreams.insert(request.domain.clone(), request.settings);
-        config.validate_for_file(&self.config_path)?;
-        let lake_path = resolve_lake_path(self.lake_path.as_deref(), &self.config_path, &config);
         let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
         settings.render = false;
         settings.witness = None;
+        config.upstreams.insert(request.domain.clone(), request.settings);
+        config.validate_for_file(&self.config_path)?;
+        let lake_path = resolve_lake_path(self.lake_path.as_deref(), &self.config_path, &config);
         EntryDirectory::new(lake_path).ensure_glacier_replaceable(&request.domain, &settings)?;
         config.write(&self.config_path)?;
         self.upstream_crystallize(UpstreamCrystallizeRequest {
@@ -461,13 +408,13 @@ impl SurfaceContext {
         &self, domain: crate::EntryAtom,
     ) -> Result<UpstreamCrystallizeReport, CommandError> {
         let mut config = SirnoConfig::from_file(&self.config_path)?;
+        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
+        settings.render = false;
+        settings.witness = None;
         if config.remove_upstream(&domain).is_none() {
             return Err(crate::UpstreamError::UnknownDomain(domain).into());
         }
         config.write(&self.config_path)?;
-        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
-        settings.render = false;
-        settings.witness = None;
         let lake = EntryDirectory::new(resolve_lake_path(
             self.lake_path.as_deref(),
             &self.config_path,
@@ -513,10 +460,10 @@ impl SurfaceContext {
                 locked: request.locked,
             })?;
         write_upstream_file_or_remove(&upstream_path, &upstream_file)?;
-        let render = directory.generate_links_for_crystallization(&settings)?;
+        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
+        settings.witness = None;
+        let render = directory.generate_links_with_check_settings(&settings)?;
         report.changed_paths.extend(display_paths(render.changed_paths()));
-        let protection = directory.fix_local_protection(&settings, false, false)?;
-        report.changed_paths.extend(display_paths(protection.paths()));
         report.changed_paths.sort();
         report.changed_paths.dedup();
         Ok(report)
@@ -614,13 +561,19 @@ impl SurfaceContext {
     pub fn entry_artifact_add(
         &self, request: ArtifactAddRequest,
     ) -> Result<ArtifactChangeResult, CommandError> {
-        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
+        let (lake, settings) =
+            resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
         let directory = EntryDirectory::new(&lake);
         let artifact_path = match request.artifact_path {
             | Some(path) => artifact_path_from_cli(&path)?,
             | None => default_artifact_path_from_source(&request.source)?,
         };
-        let path = directory.add_entry_artifact(&request.id, &request.source, &artifact_path)?;
+        let path = directory.add_entry_artifact(
+            &request.id,
+            &request.source,
+            &artifact_path,
+            &settings,
+        )?;
         Ok(ArtifactChangeResult {
             ok: true,
             id: request.id.to_string(),
@@ -634,11 +587,12 @@ impl SurfaceContext {
     pub fn entry_artifact_rename(
         &self, request: ArtifactRenameRequest,
     ) -> Result<ArtifactChangeResult, CommandError> {
-        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
+        let (lake, settings) =
+            resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
         let directory = EntryDirectory::new(&lake);
         let old_path = artifact_path_from_cli(&request.old_path)?;
         let new_path = artifact_path_from_cli(&request.new_path)?;
-        let path = directory.rename_entry_artifact(&request.id, &old_path, &new_path)?;
+        let path = directory.rename_entry_artifact(&request.id, &old_path, &new_path, &settings)?;
         Ok(ArtifactChangeResult {
             ok: true,
             id: request.id.to_string(),
@@ -652,10 +606,11 @@ impl SurfaceContext {
     pub fn entry_artifact_remove(
         &self, request: ArtifactRemoveRequest,
     ) -> Result<ArtifactChangeResult, CommandError> {
-        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
+        let (lake, settings) =
+            resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
         let directory = EntryDirectory::new(&lake);
         let artifact_path = artifact_path_from_cli(&request.artifact_path)?;
-        let path = directory.remove_entry_artifact(&request.id, &artifact_path)?;
+        let path = directory.remove_entry_artifact(&request.id, &artifact_path, &settings)?;
         Ok(ArtifactChangeResult {
             ok: true,
             id: request.id.to_string(),
@@ -1329,7 +1284,7 @@ impl SurfaceContext {
         }
         let projection = EntryDirectory::new(&mist.projection_path);
         let projected_entries = projection
-            .read_entries_with_registry(reservoir_report.meta(), mist.projection_settings.ignore)?;
+            .read_entries_with_registry(reservoir_report.meta(), &mist.projection_settings)?;
         let report =
             mist_projection_delete_report(&mist.projection_path, &projection, &projected_entries)?;
         let manifest_path = MistManifest::path_for_projection(&mist.projection_path);
@@ -1362,7 +1317,11 @@ impl SurfaceContext {
             let id = EntryAddress::new(id)?;
             let projected = projection.read_entry_source(&id)?;
             let clean = entry_source_without_generated_links(&id, &projected)?;
-            changed_paths.push(reservoir.write_entry_source(&id, &clean)?);
+            changed_paths.push(reservoir.write_entry_source(
+                &id,
+                &clean,
+                &mist.reservoir_settings,
+            )?);
             updated_entries.push(id.to_string());
         }
 
@@ -1652,27 +1611,6 @@ fn move_configured_path_and_write_config(
         return Err(CommandError::Config(config_error));
     }
     Ok(move_result.moved())
-}
-
-fn local_protection_result(
-    root: &Path, paths: &[PathBuf], dry_run: bool, operation: &str,
-) -> LocalProtectionResult {
-    let action = match (operation, dry_run) {
-        | ("clear", true) => "would clear local protection from",
-        | ("clear", false) => "cleared local protection from",
-        | ("repair", true) => "would repair local protection on",
-        | ("repair", false) => "repaired local protection on",
-        | (_, true) => "would update local protection on",
-        | (_, false) => "updated local protection on",
-    };
-    let root = display_path(root);
-    LocalProtectionResult {
-        ok: true,
-        dry_run,
-        lake_path: root.clone(),
-        paths: display_paths(paths),
-        message: format!("{action} {} paths in {root}", paths.len()),
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2171,7 +2109,12 @@ impl ResolvedMist {
         let reservoir_path = resolve_lake_path(lake_path, config_path, &config);
         let reservoir_settings = entry_directory_check_settings(config_path, &config)?;
         let projection_path = resolve_projection_path(config_path, &spec.projection.path);
-        let projection_settings = projection_check_settings(config_path, &config, &spec);
+        let projection_settings = projection_check_settings(
+            config_path,
+            &config,
+            &spec,
+            reservoir_settings.glaciers.clone(),
+        );
         Ok(Self {
             name,
             spec_path,
@@ -2266,9 +2209,6 @@ fn mist_projection_delete_report(
 ) -> Result<GenLinkDirectoryReport, CommandError> {
     let mut changed_paths = Vec::new();
     for entry in projected_entries {
-        if entry.metadata.meta.frozen.is_some() {
-            return Err(EntryDirectoryError::FrozenEntryProtected(entry.id.clone()).into());
-        }
         let path = projection.entry_file_path(&entry.id);
         let source = fs::read_to_string(&path).map_err(EntryDirectoryError::from)?;
         let body = GeneratedLinkBody::new(&entry.body).delete()?;
@@ -2379,10 +2319,8 @@ fn mist_status_for(
         }
     }
 
-    match projection.read_entries_with_registry(
-        reservoir_report.meta(),
-        mist.projection_settings.ignore.clone(),
-    ) {
+    match projection.read_entries_with_registry(reservoir_report.meta(), &mist.projection_settings)
+    {
         | Ok(entries) => {
             for entry in entries {
                 if !manifest_ids.contains(&entry.id)
@@ -2583,11 +2521,23 @@ fn entry_directory_check_settings(
         meta_path: Some(meta_file_path_for_config(config_path)),
         ignore: config.lake.ignore.clone(),
         witness: witness_check_settings(config_path, config),
+        glaciers: glacier_domains(config_path)?,
     })
 }
 
+/// Return the glacier domains that crystallization owns.
+///
+/// A domain becomes a glacier once `.sirno/upstream.toml` records its crystallized pin.
+// sirno:witness:glacier:begin
+fn glacier_domains(config_path: &Path) -> Result<BTreeSet<EntryAtom>, CommandError> {
+    let upstream_file =
+        UpstreamFile::from_file_if_exists(UpstreamFile::path_for_config(config_path))?;
+    Ok(upstream_file.map(|file| file.upstreams.into_keys().collect()).unwrap_or_default())
+}
+// sirno:witness:glacier:end
+
 fn projection_check_settings(
-    config_path: &Path, config: &SirnoConfig, mist: &MistSpec,
+    config_path: &Path, config: &SirnoConfig, mist: &MistSpec, glaciers: BTreeSet<EntryAtom>,
 ) -> EntryDirectoryCheckSettings {
     EntryDirectoryCheckSettings {
         render: config.check.render_enabled(),
@@ -2595,6 +2545,7 @@ fn projection_check_settings(
         meta_path: None,
         ignore: projection_ignore_paths(config),
         witness: witness_check_settings(config_path, config),
+        glaciers,
     }
 }
 

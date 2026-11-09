@@ -1,5 +1,5 @@
 ---
-desc: A managed lakelet formed by crystallizing an upstream lake.
+desc: A lakelet owned by crystallization and formed from an upstream lake.
 name: Glacier
 category:
   - concept
@@ -11,15 +11,23 @@ prerequisite:
   - upstream-lake
   - lakelet
   - crystallization
-  - entry-freeze
+  - upstream-file
 ---
 
-A *glacier* is a managed lakelet formed by crystallizing an upstream lake.
+A *glacier* is a lakelet owned by crystallization and formed from an upstream lake.
 
 A glacier occupies the declared glacier domain in the current lake.
 That domain supplies the rebased entry-address prefix for imported upstream entries.
 
-Glacier entries carry the `managed` frozen reason.
-Crystallization owns adding, replacing, and removing that managed content.
-Project-managed lakelet files cannot occupy the same glacier domain
-unless they are already managed by crystallization.
+A domain becomes a glacier when `.sirno/upstream.toml` records its crystallized pin.
+Crystallization owns adding, replacing, and removing glacier content.
+
+Glacier entries parse with the meta registry discovered inside their domain.
+Ordinary entry commands refuse to rename or write glacier entries
+and refuse to change their artifacts.
+`sirno upstream status` reports glacier drift when the files diverge from the pinned upstream.
+Project-owned lakelet files block the first crystallization into a glacier domain.
+
+The *repository witnesses* for this entry should show glacier replacement,
+domain-scoped registry selection,
+and the ownership guard that ordinary entry writes pass through.

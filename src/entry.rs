@@ -4,8 +4,6 @@
 //! The prose body carries design content.
 //! The metadata block carries structure that tools read exactly.
 
-use std::collections::BTreeSet;
-
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_yaml::{Mapping, Value};
@@ -18,7 +16,6 @@ use crate::structural::{StructuralEdgeDirection, StructuralTideSettings};
 pub const NAME_FIELD: &str = "name";
 pub const DESC_FIELD: &str = "desc";
 pub const META_FIELD: &str = "meta";
-pub const FROZEN_FIELD: &str = "frozen";
 pub const META_TYPE_FIELD: &str = "meta.type";
 pub const META_RIPPLE_LAKE_FIELD: &str = "meta.ripple.lake";
 pub const META_RIPPLE_ANCHOR_FIELD: &str = "meta.ripple.anchor";
@@ -203,9 +200,6 @@ impl RawEntry {
     /// Return Sirno-managed metadata without resolving intrinsic or structural fields.
     pub fn entry_meta(&self) -> Result<EntryMeta, EntryParseError> {
         let mut mapping = self.metadata.clone();
-        if mapping.contains_key(Value::String(FROZEN_FIELD.to_owned())) {
-            return Err(EntryParseError::TopLevelFrozenMarker);
-        }
         let mut meta = take_entry_meta(&mut mapping)?;
         meta.entry_type = take_flat_meta_type(&mut mapping)?;
         meta.tide = take_flat_structural_tide_settings(&mut mapping, meta.entry_type)?;
@@ -296,9 +290,6 @@ impl EntryMetadata {
             intrinsic.insert(field.to_owned(), value);
         }
 
-        if mapping.contains_key(Value::String(FROZEN_FIELD.to_owned())) {
-            return Err(EntryParseError::TopLevelFrozenMarker);
-        }
         let mut meta = take_entry_meta(&mut mapping)?;
         meta.entry_type = take_flat_meta_type(&mut mapping)?;
         meta.tide = take_flat_structural_tide_settings(&mut mapping, meta.entry_type)?;
@@ -466,9 +457,7 @@ impl EntryParseError {
             | Self::FieldMustBeList(_) => "entry.metadata.field.list",
             | Self::ListItemMustBeString(_) => "entry.metadata.field.item-string",
             | Self::InvalidStructuralId { .. } => "entry.metadata.structural.target",
-            | Self::InvalidFrozenMarker => "entry.metadata.frozen",
             | Self::InvalidStructuralTideField(_) => "entry.metadata.tide.direction",
-            | Self::TopLevelFrozenMarker => "entry.metadata.frozen.legacy",
         }
     }
 
@@ -502,9 +491,6 @@ impl EntryParseError {
             | Self::InvalidStructuralId { .. } => {
                 Some("Use a normal lake-relative Markdown entry address without the `.md` suffix.")
             }
-            | Self::TopLevelFrozenMarker => {
-                Some("Move the protection reasons under `meta.frozen`.")
-            }
             | _ => None,
         }
     }
@@ -515,8 +501,6 @@ impl EntryParseError {
 /// Empty managed metadata is omitted from rendered entry frontmatter.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntryMeta {
-    /// Freeze reasons declaring that this Sirno Lake entry file is protected.
-    pub frozen: Option<FrozenMarker>,
     /// Entry role for Sirno-managed flat metadata.
     pub entry_type: Option<EntryMetaType>,
     /// Tide policy for a structural relation defined by this entry.
@@ -526,7 +510,7 @@ pub struct EntryMeta {
 impl EntryMeta {
     /// Return whether no managed metadata is set.
     pub fn is_empty(&self) -> bool {
-        self.frozen.is_none() && self.entry_type.is_none() && self.tide.is_none()
+        self.entry_type.is_none() && self.tide.is_none()
     }
 
     /// Return true when this entry declares a structural-relation type.
@@ -548,77 +532,6 @@ pub enum EntryMetaType {
     Structural,
     /// Entry defines one intrinsic Sirno metadata field.
     Intrinsic,
-}
-
-/// Protection reasons stored in the canonical `meta.frozen` metadata field.
-///
-/// Invariant: the reason set is non-empty.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FrozenMarker {
-    reasons: BTreeSet<FrozenReason>,
-}
-
-impl FrozenMarker {
-    /// Construct a marker for a reviewed entry.
-    pub fn reviewed() -> Self {
-        Self::from_reason(FrozenReason::Reviewed)
-    }
-
-    /// Construct a marker for a managed entry.
-    pub fn managed() -> Self {
-        Self::from_reason(FrozenReason::Managed)
-    }
-
-    /// Return whether this marker includes `reviewed`.
-    pub fn is_reviewed(&self) -> bool {
-        self.reasons.contains(&FrozenReason::Reviewed)
-    }
-
-    /// Return whether this marker includes `managed`.
-    pub fn is_managed(&self) -> bool {
-        self.reasons.contains(&FrozenReason::Managed)
-    }
-
-    /// Add `reviewed` to this marker.
-    pub fn insert_reviewed(&mut self) {
-        self.reasons.insert(FrozenReason::Reviewed);
-    }
-
-    /// Add `managed` to this marker.
-    pub fn insert_managed(&mut self) {
-        self.reasons.insert(FrozenReason::Managed);
-    }
-
-    /// Remove `reviewed` from this marker.
-    ///
-    /// Returns true when at least one protection reason remains.
-    pub fn remove_reviewed(&mut self) -> bool {
-        self.reasons.remove(&FrozenReason::Reviewed);
-        !self.reasons.is_empty()
-    }
-
-    /// Iterate over reasons in canonical render order.
-    pub fn reasons(&self) -> impl Iterator<Item = FrozenReason> + '_ {
-        [FrozenReason::Reviewed, FrozenReason::Managed]
-            .into_iter()
-            .filter(|reason| self.reasons.contains(reason))
-    }
-
-    fn from_reason(reason: FrozenReason) -> Self {
-        let mut reasons = BTreeSet::new();
-        reasons.insert(reason);
-        Self { reasons }
-    }
-}
-
-/// One reason why a Sirno entry is protected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum FrozenReason {
-    /// The entry matches the accepted anchor.
-    Reviewed,
-    /// The entry is owned by crystallization.
-    Managed,
 }
 
 fn seed_id(raw: &str) -> EntryAddress {
@@ -781,11 +694,10 @@ fn take_entry_meta(mapping: &mut Mapping) -> Result<EntryMeta, EntryParseError> 
     let Some(value) = mapping.shift_remove(Value::String(META_FIELD.to_owned())) else {
         return Ok(EntryMeta::default());
     };
-    let Value::Mapping(mut meta_mapping) = value else {
+    let Value::Mapping(meta_mapping) = value else {
         return Err(EntryParseError::MetaMustBeMapping);
     };
 
-    let frozen = take_meta_frozen_marker(&mut meta_mapping)?;
     if let Some((key, _)) = meta_mapping.into_iter().next() {
         let Value::String(field) = key else {
             return Err(EntryParseError::MetaKeyMustBeString);
@@ -793,7 +705,7 @@ fn take_entry_meta(mapping: &mut Mapping) -> Result<EntryMeta, EntryParseError> 
         return Err(EntryParseError::UnknownMetaField(field));
     }
 
-    Ok(EntryMeta { frozen, entry_type: None, tide: None })
+    Ok(EntryMeta::default())
 }
 
 fn parse_id_list(field: String, value: Value) -> Result<Vec<EntryAddress>, EntryParseError> {
@@ -810,13 +722,6 @@ fn parse_id_list(field: String, value: Value) -> Result<Vec<EntryAddress>, Entry
             | _ => Err(EntryParseError::ListItemMustBeString(field.clone())),
         })
         .collect()
-}
-
-fn take_meta_frozen_marker(mapping: &mut Mapping) -> Result<Option<FrozenMarker>, EntryParseError> {
-    let Some(value) = mapping.shift_remove(Value::String(FROZEN_FIELD.to_owned())) else {
-        return Ok(None);
-    };
-    parse_frozen_marker_value(value).map(Some)
 }
 
 fn take_flat_meta_type(mapping: &mut Mapping) -> Result<Option<EntryMetaType>, EntryParseError> {
@@ -926,31 +831,6 @@ fn set_structural_tide_setting(
     }
 }
 
-fn parse_frozen_marker_value(value: Value) -> Result<FrozenMarker, EntryParseError> {
-    let Value::Sequence(values) = value else {
-        return Err(EntryParseError::InvalidFrozenMarker);
-    };
-    if values.is_empty() {
-        return Err(EntryParseError::InvalidFrozenMarker);
-    }
-
-    let mut reasons = BTreeSet::new();
-    for value in values {
-        let Value::String(raw) = value else {
-            return Err(EntryParseError::InvalidFrozenMarker);
-        };
-        let reason = match raw.as_str() {
-            | "reviewed" => FrozenReason::Reviewed,
-            | "managed" => FrozenReason::Managed,
-            | _ => return Err(EntryParseError::InvalidFrozenMarker),
-        };
-        if !reasons.insert(reason) {
-            return Err(EntryParseError::InvalidFrozenMarker);
-        }
-    }
-    Ok(FrozenMarker { reasons })
-}
-
 fn validate_plain_string(field: &str, value: &str) -> Result<(), EntryParseError> {
     if value.contains('\n') || value.contains('\r') {
         return Err(EntryParseError::FieldMustBePlainString(field.to_owned()));
@@ -990,27 +870,11 @@ fn render_entry_meta(out: &mut String, meta: &EntryMeta) {
         return;
     }
 
-    if let Some(marker) = &meta.frozen {
-        out.push_str("meta:\n");
-        render_meta_frozen_marker(out, marker);
-    }
     if let Some(entry_type) = meta.entry_type {
         render_flat_meta_type(out, entry_type);
     }
     if let Some(tide) = &meta.tide {
         render_flat_structural_tide_settings(out, tide);
-    }
-}
-
-fn render_meta_frozen_marker(out: &mut String, marker: &FrozenMarker) {
-    out.push_str("  frozen:\n");
-    for reason in marker.reasons() {
-        out.push_str("    - ");
-        out.push_str(match reason {
-            | FrozenReason::Reviewed => "reviewed",
-            | FrozenReason::Managed => "managed",
-        });
-        out.push('\n');
     }
 }
 
@@ -1129,15 +993,9 @@ pub enum EntryParseError {
         #[source]
         source: EntryAddressError,
     },
-    /// The frozen field is present with invalid protection reasons.
-    #[error("metadata field `meta.frozen` must be a non-empty list of reviewed or managed reasons")]
-    InvalidFrozenMarker,
     /// A flat tide metadata field has an invalid value.
     #[error("metadata field `{0}` must be a list of to, from, and clique tide directions")]
     InvalidStructuralTideField(String),
-    /// The old top-level frozen field is no longer valid.
-    #[error("metadata field `frozen` moved to `meta.frozen`")]
-    TopLevelFrozenMarker,
 }
 
 /// Error raised when typed entry data cannot be rendered.
@@ -1352,26 +1210,6 @@ Body.
     }
 
     #[test]
-    fn parses_canonical_frozen_marker() {
-        let source = "\
----
-name: Frozen
-desc: A protected entry.
-meta:
-  frozen:
-    - reviewed
----
-
-Body.
-";
-
-        let entry = parse_entry(source).unwrap();
-
-        assert_eq!(entry.metadata.meta.frozen, Some(FrozenMarker::reviewed()));
-        assert!(entry.metadata.meta.frozen.as_ref().unwrap().is_reviewed());
-    }
-
-    #[test]
     fn parses_entry_without_managed_meta() {
         let source = "\
 ---
@@ -1391,76 +1229,6 @@ Body.
             entry.metadata.structural_targets_for("topic"),
             &[EntryAddress::new("concept").unwrap()]
         );
-    }
-
-    #[test]
-    fn rejects_top_level_frozen_marker() {
-        let source = "\
----
-name: Old
-desc: Old frozen marker.
-frozen:
-  - reviewed
----
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(matches!(error, EntryParseError::TopLevelFrozenMarker));
-    }
-
-    #[test]
-    fn rejects_noncanonical_frozen_value() {
-        let source = "\
----
-name: Bad
-desc: Bad frozen marker.
-meta:
-  frozen: true
----
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(matches!(error, EntryParseError::InvalidFrozenMarker));
-    }
-
-    #[test]
-    fn rejects_explicit_null_frozen_value() {
-        let source = "\
----
-name: Bad
-desc: Bad frozen marker.
-meta:
-  frozen: null
----
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(matches!(error, EntryParseError::InvalidFrozenMarker));
-    }
-
-    #[test]
-    fn parses_managed_frozen_reason() {
-        let source = "\
----
-name: Managed
-desc: A managed entry.
-meta:
-  frozen:
-    - reviewed
-    - managed
----
-
-Body.
-";
-
-        let entry = parse_entry(source).unwrap();
-        let frozen = entry.metadata.meta.frozen.as_ref().unwrap();
-
-        assert!(frozen.is_reviewed());
-        assert!(frozen.is_managed());
     }
 
     #[test]
@@ -1578,23 +1346,6 @@ meta.ripple.lake: [\"to\", \"from\", \"clique\"]
 meta.ripple.anchor: [\"from\"]
 "
         ));
-    }
-
-    #[test]
-    fn renders_canonical_frozen_marker() {
-        let mut metadata =
-            crate::entry::seed_intrinsic_metadata("Frozen", "Protected entry.").unwrap();
-        metadata.meta.frozen = Some(FrozenMarker::reviewed());
-        let entry = Entry::new(entry_id(), metadata, "Body.\n");
-
-        let rendered = entry.to_markdown().unwrap();
-
-        assert!(rendered.contains("meta:\n  frozen:\n    - reviewed\n"));
-        assert!(
-            rendered.find("desc: Protected entry.\n").unwrap() < rendered.find("meta:\n").unwrap()
-        );
-        assert!(!rendered.contains("frozen: null"));
-        assert!(!rendered.contains("frozen: true"));
     }
 
     #[test]

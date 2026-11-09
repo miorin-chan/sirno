@@ -32,8 +32,8 @@ and moves with that *entry* when the path is renamed.
 It includes artifact paths by default and excludes *repository witness* paths.
 `sirno artifact` manages owner-relative artifact paths as a top-level entry operation.
 Its grouped form is `sirno entry artifact`.
-Artifact mutation commands preserve the same protection rule as direct file edits:
-a frozen *entry* blocks changes to its artifact tree.
+Artifact mutation commands follow the same ownership rule as entry writes:
+a glacier *entry* blocks changes to its artifact tree.
 
 Git stores artifact bytes as ordinary lake files.
 Anchor stores one owner artifact-tree fingerprint for an entry when that entry owns artifacts.

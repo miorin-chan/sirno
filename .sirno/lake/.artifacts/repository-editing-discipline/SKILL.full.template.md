@@ -111,9 +111,8 @@ Run the formatter, tests, and checks that fit the active repository.
 If `sirno_status` reports an open tide,
 walk workitems with `sirno_tide_status`,
 then use `sirno_tide_resolve` or `sirno_tide_unresolve` rather than ignoring the blocker.
-If the current checkout is frozen or an entry is immutable,
-use `sirno_entry_melt`
-instead of forcing a write.
+If an entry belongs to a glacier,
+change it in its upstream lake and refresh it with `sirno_upstream_update`.
 
 If a check is blocked, report the blocker and still validate entry parsing,
 metadata references, and witness output as far as the tools allow.

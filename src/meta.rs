@@ -11,7 +11,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::entry::{EntryMetaType, FROZEN_FIELD, META_FIELD, META_TYPE_FIELD, RawEntry};
+use crate::entry::{EntryMetaType, META_FIELD, META_TYPE_FIELD, RawEntry};
 use crate::identifier::{EntryAddress, EntryAtom};
 use crate::structural::StructuralSettings;
 
@@ -271,7 +271,7 @@ pub fn validate_meta_field_name(field: &str) -> Result<(), MetaFieldNameError> {
     if field.is_empty() || field.contains('\n') || field.contains('\r') || field.contains(',') {
         return Err(MetaFieldNameError::Invalid(field.to_owned()));
     }
-    if field == META_FIELD || field == FROZEN_FIELD || field.starts_with("meta.") {
+    if field == META_FIELD || field.starts_with("meta.") {
         return Err(MetaFieldNameError::Reserved(field.to_owned()));
     }
     if field == META_TYPE_FIELD {

@@ -48,9 +48,8 @@ Reading one entry resource returns the full stored Markdown source as `text/mark
 MCP tool names are stable snake-case names prefixed with `sirno_`:
 
 - project binding: `sirno_cwd`, `sirno_status`
-- entries: `sirno_entry_new`, `sirno_entry_rename`, `sirno_entry_freeze`,
-  `sirno_entry_melt`, `sirno_entry_path`, `sirno_entry_read`, `sirno_entry_query`,
-  `sirno_entry_rg`, and `sirno_entry_witness`
+- entries: `sirno_entry_new`, `sirno_entry_rename`, `sirno_entry_path`,
+  `sirno_entry_read`, `sirno_entry_query`, `sirno_entry_rg`, and `sirno_entry_witness`
 - entry artifacts: `sirno_entry_artifact_list`, `sirno_entry_artifact_add`,
   `sirno_entry_artifact_rename`, and `sirno_entry_artifact_remove`
 - lake: `sirno_lake_init` and `sirno_lake_move`

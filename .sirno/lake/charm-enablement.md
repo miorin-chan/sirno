@@ -11,7 +11,6 @@ prerequisite:
   - charm
   - spell
   - project-config
-  - entry-freeze
   - anchor
 refines:
   - extension-system
@@ -38,8 +37,6 @@ the same filesystem authority as the Sirno process.
 Sirno should make that authority explicit in CLI output and config comments.
 It should not imply sandboxing unless a later implementation provides one.
 
-Frozen entries protect the charm artifact tree from accidental mutation.
-They do not make the code trusted.
 Trust comes from local enablement and ordinary repository review.
 Anchor and Tide already track owner artifact-tree fingerprints,
 so charm code changes participate in lake review like other entry artifact changes.

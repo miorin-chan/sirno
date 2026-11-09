@@ -49,20 +49,6 @@ stateDiagram-v2
     aligned --> absent: delete file
 ```
 
-## Freeze Protection
-
-Freeze protects one entry from local edits.
-It does not create an Anchor baseline.
-
-```mermaid
-stateDiagram-v2
-    aligned --> frozen: freeze
-    frozen --> aligned: melt
-    frozen --> drifted: changed despite protection
-
-    drifted --> working: melt
-```
-
 ## State Definitions
 
 `absent` means no managed Markdown file exists for the *entry address* in the waterline.
@@ -85,18 +71,9 @@ Generated-link regions are lake projections and are ignored by the Anchor finger
 An aligned entry can still be writable.
 Editing it moves it back to working state until the next successful Anchor update.
 
-`frozen` means the waterline file carries a `meta.frozen` reason.
-`sirno freeze ENTRY_ADDRESS` enters this state.
-`sirno melt ENTRY_ADDRESS` removes the manual protection reason
-and clears local file protection when no other reason remains.
-Crystallization can also enter this state by writing `managed`.
-
-`drifted` means a frozen waterline entry changed despite local protection.
-This is an error state.
-It can happen if a read-only file is changed outside Sirno,
-if a frozen entry is renamed,
-or if metadata or prose is changed after bypassing file permissions.
-The supported exit is to melt the entry before intentionally changing it.
+Glacier entries move through the same states,
+but only crystallization writes them.
+Ordinary entry commands refuse to change a glacier entry.
 
 ## Projections And Frame Commands
 

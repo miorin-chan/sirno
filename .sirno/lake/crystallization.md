@@ -7,7 +7,6 @@ belongs:
   - upstream
 prerequisite:
   - upstream-lake
-  - entry-freeze
   - upstream-file
 ---
 
@@ -29,11 +28,10 @@ Structural metadata targets inside the upstream lake are rebased through the gla
 Generated footer regions are stripped during import
 and regenerated for the current lake view.
 Unknown leading-dot roots stay reserved and are not imported as entry domains.
-The glacier domain must be empty or already managed by crystallization.
-Unmanaged local lakelet files block crystallization for the same domain.
+The glacier domain must be empty or already owned by crystallization.
+A domain becomes owned once `.sirno/upstream.toml` records its crystallized pin.
+Project-owned local lakelet files block the first crystallization into the same domain.
 
-Glacier entries carry the `managed` frozen reason.
-If the upstream entry already carried `reviewed`,
-the glacier entry carries both `reviewed` and `managed`.
-Normal melt removes only `reviewed`.
-Crystallization owns adding and removing `managed`.
+Crystallization is the only writer of glacier content.
+Glacier entries carry no ownership marker;
+the recorded pin is the ownership record.

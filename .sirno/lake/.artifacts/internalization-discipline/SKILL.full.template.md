@@ -26,7 +26,7 @@ This full skill text is served as `sirno://skills/sirno-internalizer`.
 Read `sirno://skills/sirno-editor` once for the active project context before doing skill work.
 Reuse a current read from that context.
 Follow its project binding, orientation, entry-writing, evidence, configuration,
-documentation, validation, Tide, frozen-entry, and staging procedure for the requested scope.
+documentation, validation, Tide, and staging procedure for the requested scope.
 This resource supplies the directional decisions below.
 
 If the shared resource is unavailable, reuse a prior read from the same project context.
@@ -41,7 +41,7 @@ until the shared source is available.
    Leave the sequence of edits to commit history.
    If source material is unavailable, report the gap and use only facts grounded in available evidence.
 
-2. Choose the closest entry that names the fact, including frozen entries.
+2. Choose the closest entry that names the fact.
    Revise it when the claim has become sharper.
    Create an entry for a new boundary, or rename one whose address no longer fits,
    using the editor's entry procedure.

@@ -2,7 +2,6 @@
 
 mod config;
 mod entry;
-mod freeze;
 mod skills;
 mod tide;
 mod tui;
@@ -24,12 +23,11 @@ use crate::surface::context::{default_config_path, default_lake_path};
 use crate::surface::dto::{
     AnchorOutputFormat, ArtifactAddRequest, ArtifactRemoveRequest, ArtifactRenameRequest,
     CharmListResult, CharmProcessResult, CharmShowResult, EntryNewRequest, EntryPathsRequest,
-    LakeInitRequest, LocalProtectionResult, PathRecord, PathSelection, QueryColumnSelection,
-    QueryColumns, QueryOutputFormat, QueryRequest, QueryResponse, QueryRun, RgRequest,
-    SkillWrapperResult, SpellListResult, StatusMode, StatusOutputFormat, StatusRequest,
-    StructuralFilter, StructuralStateFilter, StructuralTarget, TideOutputFormat,
-    TideResolveRequest, TideSelectionRequest, TideStatusMode, UpstreamAddRequest,
-    UpstreamCrystallizeRequest,
+    LakeInitRequest, PathRecord, PathSelection, QueryColumnSelection, QueryColumns,
+    QueryOutputFormat, QueryRequest, QueryResponse, QueryRun, RgRequest, SkillWrapperResult,
+    SpellListResult, StatusMode, StatusOutputFormat, StatusRequest, StructuralFilter,
+    StructuralStateFilter, StructuralTarget, TideOutputFormat, TideResolveRequest,
+    TideSelectionRequest, TideStatusMode, UpstreamAddRequest, UpstreamCrystallizeRequest,
 };
 use crate::surface::error::CommandError;
 use crate::surface::output::{
@@ -225,35 +223,6 @@ enum TopLevelEntryCommand {
         /// Initial Markdown body.
         #[arg(short = 'b', long)]
         body: Option<String>,
-    },
-    // sirno:witness:entry-commands:end
-    /// Freeze one current lake entry and make its file read-only.
-    // sirno:witness:entry-commands:begin
-    Freeze {
-        /// Entry address to freeze. Omit this or pass `tui` to open the entry freeze/melt UI.
-        #[arg(value_name = "ENTRY_ADDRESS", conflicts_with = "fix_all")]
-        id: Option<String>,
-        /// Reapply local protection from frozen metadata and immutable checkout state.
-        #[arg(long = "fix-all", conflicts_with = "id")]
-        fix_all: bool,
-        /// Report paths selected by `--fix-all` without changing permissions.
-        #[arg(long = "dry-run", requires = "fix_all")]
-        dry_run: bool,
-    },
-    // sirno:witness:entry-commands:end
-    /// Melt one Sirno Lake Markdown entry and make its file writable.
-    // sirno:witness:entry-commands:begin
-    #[command(visible_alias = "unfreeze")]
-    Melt {
-        /// Entry address to melt. Omit this or pass `tui` to open the entry freeze/melt UI.
-        #[arg(value_name = "ENTRY_ADDRESS", conflicts_with = "unsafe_all")]
-        id: Option<String>,
-        /// Clear every Sirno local protection guard without editing metadata.
-        #[arg(long = "unsafe-all", conflicts_with = "id")]
-        unsafe_all: bool,
-        /// Report paths selected by `--unsafe-all` without changing permissions.
-        #[arg(long = "dry-run", requires = "unsafe_all")]
-        dry_run: bool,
     },
     // sirno:witness:entry-commands:end
     /// Query Sirno Lake Markdown entries.
@@ -1315,14 +1284,6 @@ impl EntryRenameArgs {
     }
 }
 
-fn print_local_protection_result(result: &LocalProtectionResult, warning: &str) {
-    println!("{}", format_warning_text(warning, OutputStyle::Styled));
-    for path in &result.paths {
-        println!("{path}");
-    }
-    println!("{}", result.message);
-}
-
 impl TopLevelEntryCommand {
     fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
         match self {
@@ -1338,58 +1299,6 @@ impl TopLevelEntryCommand {
                     .collect();
                 let result = SurfaceContext::from_cli_paths(config_path, lake_path)
                     .entry_new(EntryNewRequest { id, intrinsic, structural, body })?;
-                println!("{}", result.message);
-                Ok(ExitCode::SUCCESS)
-            }
-            | TopLevelEntryCommand::Freeze { id, fix_all, dry_run } => {
-                if fix_all {
-                    let result = SurfaceContext::from_cli_paths(config_path, lake_path)
-                        .entry_freeze_fix_all(dry_run)?;
-                    print_local_protection_result(
-                        &result,
-                        "WARNING: freeze --fix-all rewrites Sirno local filesystem protection.",
-                    );
-                    return Ok(ExitCode::SUCCESS);
-                }
-                let Some(id) = id else {
-                    return freeze::run(
-                        config_path,
-                        lake_path,
-                        freeze::EntryFreezeTuiAction::Freeze,
-                    );
-                };
-                if id == "tui" {
-                    return freeze::run(
-                        config_path,
-                        lake_path,
-                        freeze::EntryFreezeTuiAction::Freeze,
-                    );
-                }
-                let id = EntryAddress::new(&id)?;
-                let result =
-                    SurfaceContext::from_cli_paths(config_path, lake_path).entry_freeze(id)?;
-                println!("{}", result.message);
-                Ok(ExitCode::SUCCESS)
-            }
-            | TopLevelEntryCommand::Melt { id, unsafe_all, dry_run } => {
-                if unsafe_all {
-                    let result = SurfaceContext::from_cli_paths(config_path, lake_path)
-                        .entry_melt_unsafe_all(dry_run)?;
-                    print_local_protection_result(
-                        &result,
-                        "DANGER: melt --unsafe-all makes Sirno-protected paths writable and deletable.",
-                    );
-                    return Ok(ExitCode::SUCCESS);
-                }
-                let Some(id) = id else {
-                    return freeze::run(config_path, lake_path, freeze::EntryFreezeTuiAction::Melt);
-                };
-                if id == "tui" {
-                    return freeze::run(config_path, lake_path, freeze::EntryFreezeTuiAction::Melt);
-                }
-                let id = EntryAddress::new(&id)?;
-                let result =
-                    SurfaceContext::from_cli_paths(config_path, lake_path).entry_melt(id)?;
                 println!("{}", result.message);
                 Ok(ExitCode::SUCCESS)
             }

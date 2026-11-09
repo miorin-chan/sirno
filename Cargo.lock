@@ -1674,12 +1674,10 @@ dependencies = [
  "comfy-table",
  "glob",
  "indexmap",
- "libc",
  "mosaika",
  "ratatui",
  "regex",
  "rmcp",
- "rustix",
  "schemars",
  "serde",
  "serde_json",
@@ -1692,7 +1690,6 @@ dependencies = [
  "toml",
  "tracing",
  "unicode-width",
- "windows-sys",
 ]
 
 [[package]]

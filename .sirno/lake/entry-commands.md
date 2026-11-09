@@ -65,43 +65,7 @@ The `-o, --format` option selects `human`, `json`, or `paths`.
 When `PATH` is omitted from `artifact add`,
 the source file name becomes the owner-relative artifact path.
 The grouped forms live under `sirno entry artifact`.
-Artifact mutation commands refuse to change artifacts owned by a frozen entry.
-
-## Freeze And Melt
-
-| Command | Behavior |
-|---|---|
-| `sirno freeze ENTRY_ADDRESS` | Adds `reviewed` and protects files. |
-| `sirno melt ENTRY_ADDRESS` | Removes the `reviewed` frozen reason. |
-| `sirno unfreeze ENTRY_ADDRESS` | Alias for `sirno melt ENTRY_ADDRESS`. |
-| `sirno entry freeze` | Grouped form. |
-| `sirno entry melt` | Grouped form. |
-| `sirno entry unfreeze` | Grouped form. |
-| `sirno freeze tui` | Opens selected-entry freeze and melt work. |
-| `sirno melt tui` | Opens selected-entry freeze and melt work. |
-
-`sirno melt` clears local file protection only when no other frozen reason remains.
-The grouped forms accept the same direct-entry and TUI spellings.
-Plain `sirno freeze` and `sirno melt` also open the selected-entry terminal UI.
-
-The freeze and melt TUI keys are:
-
-| Key | Action |
-|---|---|
-| `Space` | Applies the command's default operation. |
-| `f` | Freezes. |
-| `m` | Melts. |
-| `c` | Refreshes. |
-| `Tab` | Switches the default operation. |
-
-All-project protection commands are explicit:
-
-- `sirno melt --unsafe-all` clears all Sirno local protection in the active lake.
-- `sirno freeze --fix-all` reapplies local protection from `meta.frozen` reasons.
-- `--dry-run` reports selected paths for either all-project operation.
-
-`sirno melt --unsafe-all` does not edit metadata or delete files.
-It prints a danger warning and the selected paths.
+Artifact mutation commands refuse to change artifacts owned by a glacier entry.
 
 ## Query And Search
 

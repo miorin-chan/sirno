@@ -524,13 +524,7 @@ Body.
         let report = crate::EntryDirectory::new(temp.path())
             .check_with_settings(
                 crate::CheckMode::Edit,
-                &crate::EntryDirectoryCheckSettings {
-                    render: false,
-                    structural_render: Default::default(),
-                    meta_path: None,
-                    ignore: Vec::new(),
-                    witness: None,
-                },
+                &crate::EntryDirectoryCheckSettings { render: false, ..Default::default() },
             )
             .unwrap();
 

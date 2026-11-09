@@ -9,7 +9,7 @@ belongs:
 prerequisite:
   - introduction
   - methodology
-  - entry-freeze
+  - anchor
   - concept-driven-development
 ---
 
@@ -28,12 +28,11 @@ Review happens at the grain of one *entry*:
 small enough to hold in one head,
 durable enough to outlive the edit that introduced it.
 When an *entry* has been read and approved,
-mark it.
-That mark is *entry freeze*.
+Anchor accepts it into the baseline.
 
-A frozen *entry* is a contract.
-Future agents — LLM or human alike — acknowledge it before they touch it.
-To melt an *entry* is to alter it, to evolve.
+An accepted *entry* is a contract.
+Future agents — LLM or human alike — read it before they touch it.
+To change an accepted *entry* is to evolve it.
 That move is not free.
 It demands re-understanding.
 In a more familiar word, we need to learn.

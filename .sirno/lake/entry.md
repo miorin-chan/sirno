@@ -34,9 +34,6 @@ The required metadata fields are discovered from intrinsic field entries.
 This lake defines `name` and `desc` with `meta.type: "intrinsic"`.
 This repository recommends `category`, `belongs`, `prerequisite`, and `refines`.
 The active structural link relation set is discovered from structural relation entries.
-The `meta.frozen` field stores protection reasons such as `reviewed` and `managed`.
-`sirno freeze ENTRY_ADDRESS` adds `reviewed`.
-Crystallization adds `managed`.
 An *entry* file may use LF or CRLF line endings.
 Use one line-ending style per file so byte-preserving tools can keep the file predictable.
 

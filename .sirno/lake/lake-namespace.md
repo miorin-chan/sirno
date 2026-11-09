@@ -25,7 +25,7 @@ A *lake sheaf* is the resolved addressable view after lakelets are composed.
 | Entry domain | A non-final entry-address atom used as a namespace prefix. |
 | Lakelet | The folder-backed namespace surface for an entry domain. |
 | Local lakelet | A project-owned editable lakelet. |
-| Glacier | A crystallization-owned managed lakelet. |
+| Glacier | A lakelet owned by crystallization. |
 | Lake sheaf | The resolved entry surface formed from local lakelets and glaciers. |
 
 The domain is the name.
@@ -43,9 +43,9 @@ The namespace boundary is the domain prefix,
 not its depth in the lake directory.
 
 Ownership is exclusive at a domain path.
-Unmanaged project files make a local lakelet.
+Project-owned files make a local lakelet.
 An upstream declaration can claim the same domain as a glacier,
-but crystallization rejects that claim while unmanaged files occupy the path.
+but crystallization rejects that claim while project-owned files occupy the path.
 
 Sirno Anchor records entries by flattened entry address.
 It does not store separate namespace or lakelet baselines.

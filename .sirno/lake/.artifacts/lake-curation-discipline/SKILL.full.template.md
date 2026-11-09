@@ -127,9 +127,8 @@ If `sirno_status` reports an open tide,
 walk workitems with `sirno_tide_status`
 and resolve them with `sirno_tide_resolve` or `sirno_tide_unresolve`
 once the curation pass is otherwise complete.
-If the current checkout is frozen or an entry is immutable,
-use `sirno_entry_melt`
-instead of forcing a write.
+If an entry belongs to a glacier,
+change it in its upstream lake and refresh it with `sirno_upstream_update`.
 
 If a check is blocked,
 report the blocker
@@ -145,7 +144,7 @@ Prefer many small commits over one large pass.
 ## Stance
 
 The curator proposes, the human disposes.
-Deleting an entry, restructuring a specialization chain,
-or changing a frozen entry are not unilateral acts.
+Deleting an entry or restructuring a specialization chain
+is not a unilateral act.
 This skill is a maintenance partner for the human reviewer,
 not an autonomous rewriter of the lake.
