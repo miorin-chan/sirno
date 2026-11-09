@@ -723,6 +723,26 @@ belongs = ["lake"]
 prerequisite = ["lake"]
 refines = ["lake"]
 
+[entries.revision-baseline]
+fingerprint = "sha256:9054df48a1a4d52fd4c93a75cdcd54149a59bd5bb3aae4478de1052ed0980b62"
+belongs = ["lake-review"]
+prerequisite = [
+    "anchor",
+    "anchor-file",
+    "anchor-commands",
+    "versioning",
+    "control-files",
+    "ripple",
+    "tide",
+    "tide-commands",
+    "entry-lifecycle",
+    "project-status-commands",
+    "repository-verification",
+    "finalization-discipline",
+    "observer",
+    "core-primitives",
+]
+
 [entries.ripple]
 fingerprint = "sha256:8837a5150a7b77af0aaca62a850610205f02236253e6e6c1b6550809d2d169e0"
 belongs = ["tide"]
