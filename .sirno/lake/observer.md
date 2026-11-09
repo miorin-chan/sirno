@@ -17,7 +17,6 @@ prerequisite:
   - query
   - witness
   - transform
-  - spell-invocation
 ---
 
 An *observer* is a declared rule that watches part of the *lake* or *repository*
@@ -90,11 +89,6 @@ Categories such as `proposal`, `implemented`, and `deprecated` are project vocab
 so a rule such as "a witnessed proposal needs an update" belongs to the project.
 Observers are *entries*, so changing an observer is a *ripple* that Tide reviews.
 
-Predicates outside the built-in set can come from spells.
-An observe hook would pass the view and the change set to a spell and read findings back.
-The core applies the same outcome rules to spell findings.
-This depends on the hook contract in *spell invocation*.
-
 ## Tide As An Observer
 
 Tide splits along the core boundary:
@@ -144,8 +138,8 @@ Declaration:
   - Policy fields on the *entries* it concerns, as `meta.ripple` sits on relation entries.
   - Both: policy fields for common rules and observer *entries* for the rest.
 - How large is the built-in predicate set?
-  - Minimal, with spells for everything else.
-  - Broad enough that projects rarely need spells.
+  - Minimal: the predicates that Tide and structural checks need.
+  - Broad enough to express common project lifecycle rules.
 - How does review present a changed observer?
   - Like any changed *entry*.
   - With the findings the change adds and removes.

@@ -80,75 +80,13 @@ fingerprint = "sha256:fa632b3630abe381319d9c7bf6fffcdbe634b11fcca2dc263b30f7bb7d
 belongs = ["structural"]
 prerequisite = ["structural"]
 
-[entries.charm]
-fingerprint = "sha256:064ee1391fab0309ba88e72b4dd2863abf60257981c1f16bc336a3c40d77fac6"
-belongs = [
-    "extension-system",
-    "entry-artifact",
-]
-prerequisite = [
-    "extension-system",
-    "entry-artifact",
-]
-refines = ["extension-system"]
-
-[entries.charm-and-spell-commands]
-fingerprint = "sha256:ec46b2bbd9fc4a7fc600d99a32d03593a307a94d908321177f5f8371efeb0564"
-belongs = ["extension-system"]
-prerequisite = [
-    "charm",
-    "spell",
-    "charm-resolution",
-    "spell-invocation",
-]
-refines = [
-    "extension-system",
-    "command-families",
-]
-
-[entries.charm-enablement]
-fingerprint = "sha256:a9719907c42ab888680b137c8ee79bc862d54cafca3014223b4c21d15f1f6fca"
-belongs = [
-    "extension-system",
-    "project-config",
-]
-prerequisite = [
-    "charm",
-    "spell",
-    "project-config",
-    "anchor",
-]
-refines = ["extension-system"]
-
-[entries.charm-manifest]
-fingerprint = "sha256:07fb9213132c97aab0ce261fa95879491e0f2b2c1fed513cbb9c5d2a8b53967a"
-belongs = [
-    "extension-system",
-    "entry-artifact",
-]
-prerequisite = [
-    "charm",
-    "spell",
-]
-refines = ["extension-system"]
-
-[entries.charm-resolution]
-fingerprint = "sha256:6fa753a49cb22b788aba0c53da1bfec4be1f9515b1ba7a7eca54177ef2260051"
-belongs = ["extension-system"]
-prerequisite = [
-    "charm",
-    "spell",
-    "charm-manifest",
-]
-refines = ["extension-system"]
-
 [entries.cli-interface]
 fingerprint = "sha256:212ee24438dcd34684ee5918ead14ff7eca3a827a2b8920d92847ac89f534d0e"
 belongs = ["interfaces"]
 prerequisite = ["project-config"]
 
 [entries.command-families]
-fingerprint = "sha256:b15487e8a4488c6bf92d945d7e6323631fbcfa01464f75511cec074839564e81"
+fingerprint = "sha256:ed4a88262cf8d6d3ae02a30cb555a4d82dee064e5e6384bdc1fe04f47369d583"
 belongs = ["interfaces"]
 prerequisite = [
     "cli-interface",
@@ -297,14 +235,6 @@ prerequisite = [
     "proposal",
 ]
 
-[entries.extension-system]
-fingerprint = "sha256:98463f011a2a972d8beb0089201f1038cee06b3a4a37450dded9b22c583a4cfc"
-belongs = ["entry-artifact"]
-prerequisite = [
-    "entry-artifact",
-    "project-config",
-]
-
 [entries.finalization-discipline]
 fingerprint = "sha256:3d352bf783611865f9bd6b1a778add2b1eac4fe4d5f4c14c2686154f1ec00b34"
 artifact_fingerprint = "sha256:491518a9ea13089aa11fc8ce1ac4992b44bd78a60fe04c3bb4b591b51d78e1ee"
@@ -323,7 +253,7 @@ belongs = ["sirno"]
 prerequisite = ["sirno"]
 
 [entries.future-work]
-fingerprint = "sha256:f48f8637b0d2e7f48d0ca418a299a8dafa4b8b2f983c22479966b69fbcd6b4ca"
+fingerprint = "sha256:69de7fbfc2c95c74cce545662c49528fadac5b894a561f20cfe8de0621c56235"
 belongs = ["sirno"]
 prerequisite = ["sirno"]
 
@@ -630,7 +560,7 @@ prerequisite = [
 refines = ["interactive-narrative-session"]
 
 [entries.observer]
-fingerprint = "sha256:a735b41664eff5df9d1dd0cb07dcf88a45e666c91a265f5ee7487b4b0c736ed6"
+fingerprint = "sha256:a128733a30508bf579cb7364b61723cf4a59708852fc157552e3c248450feb3f"
 belongs = ["lake-review"]
 prerequisite = [
     "anchor-file",
@@ -643,7 +573,6 @@ prerequisite = [
     "query",
     "witness",
     "transform",
-    "spell-invocation",
 ]
 
 [entries.perspective-and-terms]
@@ -810,21 +739,6 @@ fingerprint = "sha256:9990ec0005310d03b622cabb066597c76bd7150e90e7b3f128f9be161b
 belongs = ["development-style"]
 prerequisite = ["concept-driven-development"]
 refines = ["concept-driven-development"]
-
-[entries.spell]
-fingerprint = "sha256:4d9c0cf1213c70141065b2b01f2199626ad0ea839c31706e1026c57dd98f33a7"
-belongs = ["extension-system"]
-prerequisite = ["charm"]
-refines = ["extension-system"]
-
-[entries.spell-invocation]
-fingerprint = "sha256:607b575936ebd4a28aaff93741c0c13bc6af60b5ef8df1cf673b97b4a5c8eee0"
-belongs = ["extension-system"]
-prerequisite = [
-    "spell",
-    "charm-enablement",
-]
-refines = ["extension-system"]
 
 [entries.structural]
 fingerprint = "sha256:13e95b44114cb504124d040c7dd0fe538790cc7d4900912e7ce96eb33fe021fa"

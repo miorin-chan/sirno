@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use thiserror::Error;
 
 use crate::{
-    AnchorError, CharmError, ConfigError, EntryAddress, EntryAddressError, EntryArtifactPathError,
+    AnchorError, ConfigError, EntryAddress, EntryAddressError, EntryArtifactPathError,
     EntryAtomError, EntryDirectoryError, EntryParseError, GeneratedLinkError, MetaRegistryError,
     MistError, TideError, UpstreamError, UpstreamFileError, WitnessError,
 };
@@ -245,47 +245,12 @@ pub enum CommandError {
     /// Git output was not valid UTF-8.
     #[error("git output is not valid UTF-8")]
     GitOutput(#[source] std::string::FromUtf8Error),
-    /// A charm command requires an enabled charm.
-    #[error("charm `{0}` is not enabled")]
-    CharmNotEnabled(EntryAddress),
-    /// A charm process could not be started.
-    #[error("failed to run {phase} command for charm `{id}`")]
-    RunCharmProcess {
-        /// Entry address whose charm was selected.
-        id: EntryAddress,
-        /// Operation phase.
-        phase: &'static str,
-        /// Underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// A spell cache directory could not be created.
-    #[error("failed to create spell cache directory {path}")]
-    CreateSpellCache {
-        /// Cache path.
-        path: PathBuf,
-        /// Underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// A spell cache directory could not be removed.
-    #[error("failed to remove spell cache directory {path}")]
-    RemoveSpellCache {
-        /// Cache path.
-        path: PathBuf,
-        /// Underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
     /// Config-backed command failed.
     #[error(transparent)]
     Config(#[from] ConfigError),
     /// Mist-backed command failed.
     #[error(transparent)]
     Mist(#[from] MistError),
-    /// Charm-backed command failed.
-    #[error(transparent)]
-    Charm(#[from] CharmError),
     /// Anchor-backed command failed.
     #[error(transparent)]
     Anchor(#[from] AnchorError),
@@ -394,9 +359,6 @@ impl CommandError {
                 "Re-render the editable mist projection with `sirno mist render`, then retry intake."
                     .to_owned(),
             ),
-            | Self::CharmNotEnabled(id) => {
-                Some(format!("Enable the charm with `sirno charm enable {id}`."))
-            }
             | Self::RunGit(_) => Some("Ensure `git` is installed and on PATH.".to_owned()),
             | Self::RunRg(_) => Some("Ensure ripgrep (`rg`) is installed and on PATH.".to_owned()),
             | Self::Config(error) => error.help(),

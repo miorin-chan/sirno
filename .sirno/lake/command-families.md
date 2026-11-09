@@ -28,7 +28,6 @@ It does not own the behavior of any listed family.
 | `upstream-commands` | Upstream declaration, crystallization, update, and status. |
 | `tide-commands` | Dependency review report. |
 | `utility-commands` | Local operator maintenance commands. |
-| `charm-and-spell-commands` | Charm preparation and spell invocation. |
 
 `command-families` owns only this roster
 and the rule that command behavior lives in the most specific command-family entry.

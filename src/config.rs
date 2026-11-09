@@ -15,7 +15,7 @@ use tracing::trace;
 
 use indexmap::IndexMap;
 
-use crate::identifier::{EntryAddress, EntryAtom};
+use crate::identifier::EntryAtom;
 
 /// Canonical Sirno project config filename.
 pub const CONFIG_FILE_NAME: &str = "Sirno.toml";
@@ -79,56 +79,6 @@ impl CheckSettings {
         self.render.is_some()
     }
 }
-
-/// Configured charm execution policy.
-///
-/// Invariant: `enabled` contains each charm entry address at most once.
-// sirno:witness:charm-enablement:begin
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct CharmSettings {
-    /// Entry addresses whose charm manifests may resolve and invoke spells.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub enabled: Vec<EntryAddress>,
-}
-
-impl CharmSettings {
-    /// Return true when no charm policy is configured.
-    pub fn is_empty(&self) -> bool {
-        self.enabled.is_empty()
-    }
-
-    /// Return whether an entry address is enabled.
-    pub fn contains(&self, id: &EntryAddress) -> bool {
-        self.enabled.iter().any(|enabled| enabled == id)
-    }
-
-    /// Add one enabled charm entry address.
-    pub fn enable(&mut self, id: EntryAddress) -> bool {
-        if self.contains(&id) {
-            return false;
-        }
-        self.enabled.push(id);
-        true
-    }
-
-    /// Remove one enabled charm entry address.
-    pub fn disable(&mut self, id: &EntryAddress) -> bool {
-        let before = self.enabled.len();
-        self.enabled.retain(|enabled| enabled != id);
-        self.enabled.len() != before
-    }
-
-    fn validate(&self) -> Result<(), ConfigError> {
-        for (index, id) in self.enabled.iter().enumerate() {
-            if self.enabled.iter().skip(index + 1).any(|other| other == id) {
-                return Err(ConfigError::DuplicateCharmEnabled(id.clone()));
-            }
-        }
-        Ok(())
-    }
-}
-// sirno:witness:charm-enablement:end
 
 /// Configured Sirno Lake settings.
 ///
@@ -515,7 +465,6 @@ impl WitnessSettings {
 /// `repo.members`, when present, contains relative member paths or globs for witness lookup.
 /// `witness` controls the delimiter syntax for repository witness blocks.
 /// `check` controls optional structural check families.
-/// `charm` controls local charm enablement.
 /// Relative paths are resolved against the directory containing `Sirno.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -534,9 +483,6 @@ pub struct SirnoConfig {
     /// Structural check settings.
     #[serde(default)]
     pub check: CheckSettings,
-    /// Configured charm execution policy.
-    #[serde(default, skip_serializing_if = "CharmSettings::is_empty")]
-    pub charm: CharmSettings,
 }
 // sirno:witness:project-config:end
 
@@ -550,7 +496,6 @@ impl SirnoConfig {
             repo: None,
             witness: WitnessSettings::standard(),
             check: CheckSettings::default(),
-            charm: CharmSettings::default(),
         }
     }
     // sirno:witness:project-config:end
@@ -684,7 +629,6 @@ impl SirnoConfig {
             upstream.validate(domain)?;
         }
         self.witness.validate()?;
-        self.charm.validate()?;
         Ok(())
     }
 
@@ -763,18 +707,6 @@ impl ConfigRenderer {
                     "Require generated footers to match current metadata during checks.",
                 )?;
             }
-            // sirno:witness:project-config-comments:end
-        }
-
-        if !config.charm.is_empty() {
-            self.out.push('\n');
-            self.push_table("charm");
-            // sirno:witness:project-config-comments:begin
-            self.push_field(
-                "enabled",
-                &config.charm.enabled,
-                "Entry addresses whose charm manifests may resolve and invoke spells.",
-            )?;
             // sirno:witness:project-config-comments:end
         }
 
@@ -978,9 +910,6 @@ pub enum ConfigError {
         /// Invalid manifest path.
         path: PathBuf,
     },
-    /// A charm entry address is enabled more than once.
-    #[error("charm.enabled repeats entry address `{0}`")]
-    DuplicateCharmEnabled(EntryAddress),
     /// The config file could not be created.
     #[error("failed to create config file {path}")]
     Create {
@@ -1074,50 +1003,6 @@ path = "docs"
         assert_eq!(config.witness, test_witness_syntax());
         assert_eq!(config.check, CheckSettings::default());
         assert!(config.check.render_enabled());
-        assert_eq!(config.charm, CharmSettings::default());
-    }
-
-    #[test]
-    fn parses_charm_settings() {
-        let config = parse_config(
-            r#"
-[lake]
-path = "docs"
-
-[charm]
-enabled = ["build-spell", "format-spell"]
-"#,
-        );
-
-        assert_eq!(
-            config.charm.enabled,
-            vec![
-                EntryAddress::new("build-spell").unwrap(),
-                EntryAddress::new("format-spell").unwrap()
-            ]
-        );
-    }
-
-    #[test]
-    fn rejects_duplicate_enabled_charms() {
-        let error = SirnoConfig::from_source(
-            Path::new("Sirno.toml"),
-            &config_source(
-                r#"
-[lake]
-path = "docs"
-
-[charm]
-enabled = ["build-spell", "build-spell"]
-"#,
-            ),
-        )
-        .unwrap_err();
-
-        assert!(matches!(
-            error,
-            ConfigError::DuplicateCharmEnabled(id) if id == EntryAddress::new("build-spell").unwrap()
-        ));
     }
 
     #[test]
@@ -1678,7 +1563,6 @@ delimiters = []
             repo: Some(RepoSettings { members: vec![RepoMember::new("src").unwrap()] }),
             witness: test_witness_syntax(),
             check: CheckSettings { render: Some(false) },
-            charm: CharmSettings { enabled: vec![EntryAddress::new("format-spell").unwrap()] },
         };
 
         let source = config.to_toml().unwrap();
@@ -1712,17 +1596,10 @@ delimiters = []
         assert!(!source.contains("# Closing witness delimiter regex."));
         assert!(source.contains("# Require generated footers"));
         assert!(source.contains("render = false"));
-        assert!(source.contains("[charm]"));
-        assert!(
-            source
-                .contains("# Entry addresses whose charm manifests may resolve and invoke spells.")
-        );
-        assert!(source.contains("enabled = [\"format-spell\"]"));
         assert!(!source.contains("[structural]"));
         assert!(!source.contains("[render]"));
         assert!(!source.contains("[render.structural]"));
         assert_before(&source, "[upstreams.core]", "[repo]");
-        assert_before(&source, "[repo]", "[charm]");
     }
 
     #[test]
