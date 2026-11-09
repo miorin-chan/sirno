@@ -14,16 +14,13 @@ use crate::surface::cli::tui::{
     render_key_footer, render_selectable_table, run_terminal_ui, run_tui_app, table_footer_areas,
 };
 use crate::surface::error::CommandError;
-use crate::{
-    CharmSettings, CheckSettings, ConfigError, RepoSettings, SirnoConfig, TutorialSettings,
-};
+use crate::{CharmSettings, CheckSettings, ConfigError, RepoSettings, SirnoConfig};
 
-const SECTIONS: [ConfigSection; 6] = [
+const SECTIONS: [ConfigSection; 5] = [
     ConfigSection::Lake,
     ConfigSection::Repo,
     ConfigSection::Witness,
     ConfigSection::Check,
-    ConfigSection::Tutorial,
     ConfigSection::Charm,
 ];
 
@@ -178,7 +175,6 @@ enum ConfigSection {
     Repo,
     Witness,
     Check,
-    Tutorial,
     Charm,
 }
 
@@ -189,7 +185,6 @@ impl ConfigSection {
             | "repo" => Some(Self::Repo),
             | "witness" => Some(Self::Witness),
             | "check" => Some(Self::Check),
-            | "tutorial" => Some(Self::Tutorial),
             | "charm" => Some(Self::Charm),
             | _ => None,
         }
@@ -201,7 +196,6 @@ impl ConfigSection {
             | Self::Repo => "[repo]",
             | Self::Witness => "[witness]",
             | Self::Check => "[check]",
-            | Self::Tutorial => "[tutorial]",
             | Self::Charm => "[charm]",
         }
     }
@@ -275,9 +269,6 @@ fn materialize_section(config: &mut SirnoConfig, section: ConfigSection) {
         }
         | ConfigSection::Check => {
             config.check = CheckSettings { render: Some(config.check.render_enabled()) };
-        }
-        | ConfigSection::Tutorial => {
-            config.tutorial.get_or_insert_with(TutorialSettings::all);
         }
         | ConfigSection::Charm => {
             config.charm = CharmSettings::default();
@@ -412,7 +403,6 @@ mod tests {
             repo: None,
             witness: WitnessSettings { delimiters: Vec::new() },
             check: CheckSettings::default(),
-            tutorial: None,
             charm: CharmSettings::default(),
         }
     }

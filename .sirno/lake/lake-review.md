@@ -1,5 +1,5 @@
 ---
-desc: The review neighborhood for lake checks, baselines, and review obligations.
+desc: The review neighborhood for lake checks, baselines, and review reports.
 name: Lake Review
 category:
   - concept
@@ -16,7 +16,7 @@ Lake review is the review neighborhood for treating a reservoir waterline as coh
 It gathers the entries that decide whether the lake is ready to accept as a baseline:
 `structural-check` validates entry shape and structural references,
 `anchor` records the accepted baseline,
-`tide` reviews ripples against that baseline,
+`tide` lists the entries near each ripple against that baseline,
 and `versioning` explains how Git and Anchor move together.
 
 The review neighborhood owns the route through checks and baselines.

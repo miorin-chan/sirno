@@ -102,7 +102,7 @@ The first Anchor update accepts the initial design and reports:
 anchored 9 entries in .sirno/anchor.toml
 ```
 
-### 3. Change the design and inspect the review work
+### 3. Change the design and read the review report
 
 Require the greeting to include the project name, and update the source:
 
@@ -115,8 +115,8 @@ printf '%s\n' \
 sirno tide status
 ```
 
-Tide lists `usage` with reason `greeting` and reports one open workitem.
-`sirno tide status` exits with code 1 while that review is pending.
+Tide lists `usage` with reason `greeting`.
+The report names entries worth reading; it does not block acceptance.
 Read the dependent entry and inspect the updated evidence:
 
 ```sh
@@ -128,10 +128,9 @@ The instruction in `usage` still runs the same command,
 and the witness now prints `Hello, Sirno.`.
 The dependent entry needs no change.
 
-### 4. Complete review and accept the change
+### 4. Accept the change
 
 ```sh
-sirno tide resolve usage
 sirno mist render
 sirno anchor update
 sirno status --mode review
@@ -143,8 +142,8 @@ The final command reports:
 status clean: 9 entries in .sirno/lake
 ```
 
-Resolving records the review; Anchor accepts the current design and clears the completed Tide state.
-If the design changes again before acceptance, its affected review obligations reopen.
+Anchor accepts the current design,
+and the next Tide report starts from that baseline.
 <!-- sirno:witness:readme:end -->
 
 <!-- sirno:witness:readme:begin -->
@@ -229,7 +228,7 @@ then [.sirno/lake/methodology.md](.sirno/lake/methodology.md) for its working me
 
 Sirno provides a Rust library, CLI, MCP tools, and terminal interfaces.
 Its implemented core covers Markdown entry storage, querying, structural checks,
-witness lookup through `mosaika`, editable mist projections, and Anchor/Tide review tracking.
+witness lookup through `mosaika`, editable mist projections, Anchor baselines, and Tide review reports.
 The lake contains the detailed contracts for those operations and the broader command surface.
 Future interfaces may add a lightweight GUI or Obsidian integration.
 <!-- sirno:witness:readme:end -->

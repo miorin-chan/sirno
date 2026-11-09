@@ -17,7 +17,7 @@ use crate::surface::output::{
 use crate::{
     CheckMode, EntryAddress, EntryAddressError, EntryAtom, EntryDirectoryReport,
     EntryIntrinsicFields, EntryStructuralMatcher, GenLinkDirectoryReport, MetaFieldRecord,
-    StructuralEdgeSettings, Tide, TideStatus, TideWorkitem, UpstreamSettings, WitnessRecord,
+    StructuralEdgeSettings, Tide, TideStatus, UpstreamSettings, WitnessRecord,
 };
 
 /// Shared human-or-JSON output renderer.
@@ -41,13 +41,11 @@ pub(crate) type AnchorOutputFormat = StructuredOutputFormat;
 )]
 #[serde(rename_all = "kebab-case")]
 pub enum TideStatusMode {
-    /// Show only entry addresses that need review.
+    /// Show only entry addresses worth reviewing.
     #[default]
     Review,
-    /// Show full open workitem statuses.
+    /// Show full workitems with their sources.
     Full,
-    /// Show full open and resolved workitem statuses.
-    All,
 }
 
 /// Anchor ripple class for one entry.
@@ -104,19 +102,13 @@ pub struct AnchorUpdateResult {
     pub lake_path: String,
     /// Number of entries written to the anchor.
     pub entry_count: usize,
-    /// Number of tide resolutions removed after accepting the lake.
-    pub cleared_tide_resolutions: usize,
     /// Human-readable summary.
     pub message: String,
 }
 
 impl TideStatusMode {
     pub(crate) fn includes_workitems(self) -> bool {
-        matches!(self, Self::Full | Self::All)
-    }
-
-    pub(crate) fn includes_resolved(self) -> bool {
-        matches!(self, Self::All)
+        self == Self::Full
     }
 }
 
@@ -1350,31 +1342,33 @@ pub struct StatusCheckPolicy {
     pub render: bool,
 }
 
-/// Compact Tide summary for project status.
+/// Compact Tide report summary for project status.
+///
+/// Tide is advisory: these counts never block status or Anchor update.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusTide {
-    /// Whether no open tide workitem remains.
+    /// Whether the current ripples produce no workitems.
     pub clear: bool,
-    /// Number of open workitems.
-    pub open_workitems: usize,
-    /// Number of waves with at least one open workitem.
-    pub open_waves: usize,
-    /// Number of entries that still need review.
+    /// Number of workitems.
+    pub workitems: usize,
+    /// Number of waves with at least one workitem.
+    pub waves: usize,
+    /// Number of entries worth reviewing.
     pub review_entries: usize,
 }
 
 impl StatusTide {
     pub(crate) fn from_tide(tide: &Tide) -> Self {
-        let open_statuses = tide.open_statuses().collect::<Vec<_>>();
-        let open_waves = open_statuses
+        let waves = tide
+            .statuses()
             .iter()
             .map(|status| &status.workitem.ripple)
             .collect::<std::collections::BTreeSet<_>>()
             .len();
         Self {
-            clear: open_statuses.is_empty(),
-            open_workitems: open_statuses.len(),
-            open_waves,
+            clear: tide.is_clear(),
+            workitems: tide.statuses().len(),
+            waves,
             review_entries: tide.review_entries().len(),
         }
     }
@@ -1444,15 +1438,6 @@ impl StatusRequest {
 pub struct StatusBlockers {
     /// Number of selected-mode lake check errors.
     pub check_errors: usize,
-    /// Number of open Tide workitems, when Tide could be loaded.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tide_open_workitems: Option<usize>,
-    /// Number of open Tide waves, when Tide could be loaded.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tide_open_waves: Option<usize>,
-    /// Number of entries that need Tide review, when Tide could be loaded.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tide_review_entries: Option<usize>,
     /// Whether the Anchor baseline is missing, when Anchor could be inspected.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor_missing: Option<bool>,
@@ -1475,16 +1460,12 @@ pub struct StatusBlockers {
 
 impl StatusBlockers {
     pub(crate) fn from_parts(
-        check: &LakeCheckResult, tide: Option<&StatusTide>, anchor: Option<&StatusAnchor>,
-        mist: Option<&MistStatusResult>,
+        check: &LakeCheckResult, anchor: Option<&StatusAnchor>, mist: Option<&MistStatusResult>,
     ) -> Self {
         let check_errors = check.diagnostics.iter().filter(|item| item.severity == "error").count();
         let check_errors = if check_errors == 0 && check.has_errors { 1 } else { check_errors };
         Self {
             check_errors,
-            tide_open_workitems: tide.map(|tide| tide.open_workitems),
-            tide_open_waves: tide.map(|tide| tide.open_waves),
-            tide_review_entries: tide.map(|tide| tide.review_entries),
             anchor_missing: anchor.map(|anchor| !anchor.initialized),
             anchor_ripples: anchor.map(|anchor| anchor.ripple_count),
             mist_changed_entries: mist.map(|mist| mist.changed_entries.len()),
@@ -1531,7 +1512,7 @@ pub struct StatusResult {
     /// Structural link relation summaries.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub structural_fields: Vec<StructuralFieldStatus>,
-    /// Tide summary when the lake can be compared against the active review baseline.
+    /// Tide report summary when the lake can be compared against Anchor.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tide: Option<StatusTide>,
     /// Anchor summary when the lake can be compared against the accepted baseline.
@@ -1545,50 +1526,14 @@ pub struct StatusResult {
     pub check: Option<LakeCheckResult>,
 }
 
-/// Tide workitem selection by exact workitems or neighbor ids.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TideSelectionRequest {
-    /// Select all workitems whose neighbor matches one of these entry addresses.
-    #[serde(default)]
-    pub neighbors: Vec<EntryAddress>,
-    /// Select exact workitem objects.
-    #[serde(default)]
-    pub workitems: Vec<TideWorkitem>,
-}
-
-/// Tide resolution request.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TideResolveRequest {
-    /// Resolve workitems whose neighbor appears in the current ripple set.
-    #[serde(default)]
-    pub infer: bool,
-    /// Select all workitems whose neighbor matches one of these entry addresses.
-    #[serde(default)]
-    pub neighbors: Vec<EntryAddress>,
-    /// Select exact workitem objects.
-    #[serde(default)]
-    pub workitems: Vec<TideWorkitem>,
-}
-
-/// Result of changing tide resolutions.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TideChangeResult {
-    /// Whether the command completed successfully.
-    pub ok: bool,
-    /// Number of workitems changed.
-    pub count: usize,
-    /// Concise human-readable summary.
-    pub message: String,
-}
-
 /// JSON-ready tide status result.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct TideStatusResult {
-    /// Whether no entry still needs review.
+    /// Whether the report was derived.
     pub ok: bool,
-    /// Entry addresses that still need review.
+    /// Entry addresses worth reviewing for the current ripples.
     pub review_entries: Vec<EntryAddress>,
-    /// Full workitem statuses when requested.
+    /// Full workitems when requested.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub statuses: Vec<TideStatus>,
 }

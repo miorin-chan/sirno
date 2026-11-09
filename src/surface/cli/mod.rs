@@ -3,7 +3,6 @@
 mod config;
 mod entry;
 mod skills;
-mod tide;
 mod tui;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,7 +14,6 @@ use std::str::FromStr;
 
 use clap::{ArgGroup, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use clap_complete::{Shell, generate};
-use serde::Deserialize;
 use thiserror::Error;
 
 use crate::surface::SurfaceContext;
@@ -26,8 +24,8 @@ use crate::surface::dto::{
     LakeInitRequest, PathRecord, PathSelection, QueryColumnSelection, QueryColumns,
     QueryOutputFormat, QueryRequest, QueryResponse, QueryRun, RgRequest, SkillWrapperResult,
     SpellListResult, StatusMode, StatusOutputFormat, StatusRequest, StructuralFilter,
-    StructuralStateFilter, StructuralTarget, TideOutputFormat, TideResolveRequest,
-    TideSelectionRequest, TideStatusMode, UpstreamAddRequest, UpstreamCrystallizeRequest,
+    StructuralStateFilter, StructuralTarget, TideOutputFormat, TideStatusMode, UpstreamAddRequest,
+    UpstreamCrystallizeRequest,
 };
 use crate::surface::error::CommandError;
 use crate::surface::output::{
@@ -44,7 +42,7 @@ use crate::surface::rg::{
 };
 use crate::{
     CheckMode, EntryAddress, EntryAddressError, EntryAtom, EntryIntrinsicFields, TideSource,
-    TideStatus, TideWorkitem, TideWorkitemParseError, UpstreamSettings,
+    TideStatus, UpstreamSettings,
 };
 
 /// Sirno command-line entry point.
@@ -142,12 +140,12 @@ enum Command {
         command: SpellCommand,
     },
     // sirno:witness:charm-and-spell-commands:end
-    /// Manage dependency review worklists for lake edits.
+    /// Report entries to review after lake edits.
     // sirno:witness:tide-commands:begin
     Tide {
         /// Tide command.
         #[command(subcommand)]
-        command: Option<TideCommand>,
+        command: TideCommand,
     },
     // sirno:witness:tide-commands:end
     // sirno:witness:cli-interface:begin
@@ -162,9 +160,6 @@ enum Command {
     /// Run a mist operation at the top level.
     #[command(flatten)]
     TopLevelMist(TopLevelMistCommand),
-    /// Run a tide review operation at the top level.
-    #[command(flatten)]
-    TopLevelTide(TideReviewCommand),
     /// Utility commands.
     Util {
         /// Utility command.
@@ -694,44 +689,13 @@ enum UpstreamOutputFormat {
     Human,
 }
 
-/// Tide item selector parsed from one CLI argument.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum TideItemSelector {
-    /// Select every open workitem whose neighbor matches this entry.
-    Neighbor(EntryAddress),
-    /// Select one full workitem tuple.
-    Workitem(TideWorkitem),
-}
-
-impl FromStr for TideItemSelector {
-    type Err = TideItemSelectorParseError;
-
-    fn from_str(raw: &str) -> Result<Self, Self::Err> {
-        if raw.contains(',') {
-            return Ok(Self::Workitem(raw.parse()?));
-        }
-        Ok(Self::Neighbor(EntryAddress::new(raw)?))
-    }
-}
-
-/// Error raised while parsing one tide item selector.
-#[derive(Debug, Error)]
-enum TideItemSelectorParseError {
-    /// Entry address parsing failed.
-    #[error(transparent)]
-    EntryAddress(#[from] EntryAddressError),
-    /// Full workitem parsing failed.
-    #[error(transparent)]
-    Workitem(#[from] TideWorkitemParseError),
-}
-
 /// Supported tide commands.
 #[derive(Debug, Subcommand)]
 // sirno:witness:tide:begin
 enum TideCommand {
-    /// Show tide review status.
+    /// Report entries to review for the current ripples.
     Status {
-        /// Select review entries, full open workitems, or all workitems.
+        /// Select review entries or full workitems.
         #[arg(long, value_enum, default_value_t = TideStatusMode::Review)]
         show: TideStatusMode,
         /// Group human output by wave or review entry.
@@ -741,13 +705,6 @@ enum TideCommand {
         #[arg(short = 'o', long, value_enum)]
         format: Option<TideOutputFormat>,
     },
-    /// Open the interactive tide resolution UI.
-    Tui,
-    /// Run a tide review operation.
-    #[command(flatten)]
-    Review(TideReviewCommand),
-    /// Clear all tide resolutions from the Tide file.
-    Reset,
 }
 // sirno:witness:tide:end
 
@@ -773,42 +730,6 @@ enum TideStatusGrouping {
     #[default]
     Entry,
 }
-
-/// Supported tide review commands.
-#[derive(Debug, Subcommand)]
-// sirno:witness:tide-commands:begin
-enum TideReviewCommand {
-    /// Resolve tide workitems.
-    Resolve(ResolveArgs),
-    /// Remove resolved marks from tide workitems.
-    #[command(visible_alias = "reopen")]
-    Unresolve(UnresolveArgs),
-}
-// sirno:witness:tide-commands:end
-
-/// Arguments for resolving tide workitems.
-// sirno:witness:tide-commands:begin
-#[derive(Debug, Args)]
-struct ResolveArgs {
-    /// Resolve workitems whose neighbor also appears in the current ripple set.
-    #[arg(long, conflicts_with_all = ["items", "json"])]
-    infer: bool,
-    /// JSON array of full workitem tuples.
-    #[arg(long, conflicts_with_all = ["infer", "items"])]
-    json: Option<String>,
-    /// Entry addresses or full workitem tuples.
-    #[arg(required_unless_present_any = ["infer", "json"])]
-    items: Vec<TideItemSelector>,
-}
-
-/// Arguments for removing resolved marks from tide workitems.
-#[derive(Debug, Args)]
-struct UnresolveArgs {
-    /// Entry addresses or full workitem tuples.
-    #[arg(required = true)]
-    items: Vec<TideItemSelector>,
-}
-// sirno:witness:tide-commands:end
 
 // sirno:witness:mist-commands:begin
 /// Supported rendered-footer commands.
@@ -990,17 +911,14 @@ impl Cli {
             | Command::Anchor { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Charm { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Spell { command } => command.run(&config_path, lake_path.as_deref()),
-            | Command::Tide { command } => {
-                // sirno:witness:tide-commands:begin
-                command.unwrap_or(TideCommand::Tui).run(&config_path, lake_path.as_deref())
-                // sirno:witness:tide-commands:end
-            }
+            // sirno:witness:tide-commands:begin
+            | Command::Tide { command } => command.run(&config_path, lake_path.as_deref()),
+            // sirno:witness:tide-commands:end
             // sirno:witness:project-status-commands:begin
             | Command::Status(args) => args.run(&config_path, lake_path.as_deref(), quiet),
             // sirno:witness:project-status-commands:end
             | Command::TopLevelEntry(command) => command.run(&config_path, lake_path.as_deref()),
             | Command::TopLevelMist(command) => command.run(&config_path, lake_path.as_deref()),
-            | Command::TopLevelTide(command) => command.run(&config_path, lake_path.as_deref()),
             | Command::Util { command } => command.run(&config_path, lake_path.as_deref()),
         }
     }
@@ -1548,112 +1466,24 @@ impl AnchorCommand {
 // sirno:witness:anchor-commands:end
 
 impl TideCommand {
+    // sirno:witness:tide-commands:begin
     fn run(
         self, config_path: &std::path::Path, lake_path: Option<&Path>,
     ) -> Result<ExitCode, CommandError> {
         match self {
             | TideCommand::Status { show, by, format } => {
-                let context = SurfaceContext::from_cli_paths(config_path, lake_path);
+                let statuses =
+                    SurfaceContext::from_cli_paths(config_path, lake_path).tide_statuses()?;
                 let format = format.unwrap_or_default();
-                if show.includes_workitems() {
-                    let statuses = context.tide_statuses(show)?;
-                    print_tide_statuses(&statuses, by, format)?;
-                    Ok(if statuses.iter().all(|status| status.resolved) {
-                        ExitCode::SUCCESS
-                    } else {
-                        ExitCode::FAILURE
-                    })
-                } else {
-                    let statuses = context.tide_statuses(show)?;
-                    print_tide_review_waves(&statuses, by, format)?;
-                    Ok(if statuses.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+                match show {
+                    | TideStatusMode::Full => print_tide_statuses(&statuses, by, format)?,
+                    | TideStatusMode::Review => print_tide_review_waves(&statuses, by, format)?,
                 }
-            }
-            // sirno:witness:tide-commands:begin
-            | TideCommand::Tui => tide::run(config_path, lake_path),
-            // sirno:witness:tide-commands:end
-            | TideCommand::Review(command) => command.run(config_path, lake_path),
-            | TideCommand::Reset => {
-                let result = SurfaceContext::from_cli_paths(config_path, lake_path).tide_reset()?;
-                println!("{}", result.message);
                 Ok(ExitCode::SUCCESS)
             }
         }
     }
-}
-
-impl TideReviewCommand {
-    // sirno:witness:tide-commands:begin
-    fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
-        match self {
-            | Self::Resolve(args) => args.run(config_path, lake_path),
-            | Self::Unresolve(args) => args.run(config_path, lake_path),
-        }
-    }
     // sirno:witness:tide-commands:end
-}
-
-impl ResolveArgs {
-    // sirno:witness:tide-commands:begin
-    fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
-        let request = if self.infer {
-            TideResolveRequest { infer: true, ..TideResolveRequest::default() }
-        } else if let Some(json) = self.json {
-            TideResolveRequest {
-                workitems: tide_workitems_from_json(&json)?,
-                ..TideResolveRequest::default()
-            }
-        } else {
-            let selection = tide_selection_from_items(self.items);
-            TideResolveRequest {
-                neighbors: selection.neighbors,
-                workitems: selection.workitems,
-                ..TideResolveRequest::default()
-            }
-        };
-        let result =
-            SurfaceContext::from_cli_paths(config_path, lake_path).tide_resolve(request)?;
-        println!("{}", result.message);
-        Ok(ExitCode::SUCCESS)
-    }
-    // sirno:witness:tide-commands:end
-}
-
-impl UnresolveArgs {
-    // sirno:witness:tide-commands:begin
-    fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
-        let request = tide_selection_from_items(self.items);
-        let result =
-            SurfaceContext::from_cli_paths(config_path, lake_path).tide_unresolve(request)?;
-        println!("{}", result.message);
-        Ok(ExitCode::SUCCESS)
-    }
-    // sirno:witness:tide-commands:end
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-enum TideJsonWorkitems {
-    One(TideWorkitem),
-    Many(Vec<TideWorkitem>),
-}
-
-fn tide_workitems_from_json(source: &str) -> Result<Vec<TideWorkitem>, CommandError> {
-    Ok(match serde_json::from_str::<TideJsonWorkitems>(source)? {
-        | TideJsonWorkitems::One(workitem) => vec![workitem],
-        | TideJsonWorkitems::Many(workitems) => workitems,
-    })
-}
-
-fn tide_selection_from_items(items: Vec<TideItemSelector>) -> TideSelectionRequest {
-    let mut request = TideSelectionRequest::default();
-    for item in items {
-        match item {
-            | TideItemSelector::Neighbor(id) => request.neighbors.push(id),
-            | TideItemSelector::Workitem(workitem) => request.workitems.push(workitem),
-        }
-    }
-    request
 }
 
 fn print_tide_statuses(
@@ -1715,7 +1545,6 @@ fn format_tide_review_waves(statuses: &[TideStatus]) -> String {
         return "tide: clear\n".to_owned();
     }
 
-    let open_count = statuses.iter().filter(|status| !status.resolved).count();
     let review_entry_count = tide_review_entries_from_statuses(statuses).len();
     let rows = waves
         .iter()
@@ -1731,7 +1560,7 @@ fn format_tide_review_waves(statuses: &[TideStatus]) -> String {
         .collect::<Vec<_>>();
     let mut output = format_tide_grouped_table(vec!["wave".to_owned(), "entry".to_owned()], rows);
     output.push('\n');
-    output.push_str(&tide_summary_sentence(open_count, 0, waves.len(), review_entry_count));
+    output.push_str(&tide_summary_sentence(statuses.len(), waves.len(), review_entry_count));
     output.push('\n');
 
     output
@@ -1744,7 +1573,6 @@ fn format_tide_review_entries(statuses: &[TideStatus]) -> String {
     }
 
     let waves = tide_review_waves(statuses);
-    let open_count = statuses.iter().filter(|status| !status.resolved).count();
     let review_entry_count = entries.len();
     let rows = entries
         .iter()
@@ -1760,7 +1588,7 @@ fn format_tide_review_entries(statuses: &[TideStatus]) -> String {
         .collect::<Vec<_>>();
     let mut output = format_tide_grouped_table(vec!["entry".to_owned(), "reason".to_owned()], rows);
     output.push('\n');
-    output.push_str(&tide_summary_sentence(open_count, 0, waves.len(), review_entry_count));
+    output.push_str(&tide_summary_sentence(statuses.len(), waves.len(), review_entry_count));
     output.push('\n');
 
     output
@@ -1786,8 +1614,6 @@ fn format_tide_statuses_with_style(statuses: &[TideStatus], style: OutputStyle) 
         return "tide: clear\n".to_owned();
     }
 
-    let open_count = statuses.iter().filter(|status| !status.resolved).count();
-    let resolved_count = statuses.len() - open_count;
     let review_entry_count = tide_review_entries_from_statuses(statuses).len();
     let rows = waves
         .iter()
@@ -1799,7 +1625,6 @@ fn format_tide_statuses_with_style(statuses: &[TideStatus], style: OutputStyle) 
                     cells: vec![
                         ripple,
                         status.workitem.neighbor.to_string(),
-                        tide_state_label(status).to_owned(),
                         status.workitem.field.clone(),
                         status.workitem.direction.to_string(),
                         tide_sources_label(status),
@@ -1812,7 +1637,6 @@ fn format_tide_statuses_with_style(statuses: &[TideStatus], style: OutputStyle) 
         vec![
             "wave".to_owned(),
             "entry".to_owned(),
-            "state".to_owned(),
             "field".to_owned(),
             "direction".to_owned(),
             "sources".to_owned(),
@@ -1821,12 +1645,7 @@ fn format_tide_statuses_with_style(statuses: &[TideStatus], style: OutputStyle) 
         style,
     );
     output.push('\n');
-    output.push_str(&tide_summary_sentence(
-        open_count,
-        resolved_count,
-        waves.len(),
-        review_entry_count,
-    ));
+    output.push_str(&tide_summary_sentence(statuses.len(), waves.len(), review_entry_count));
     output.push('\n');
 
     output
@@ -1844,8 +1663,6 @@ fn format_tide_statuses_by_entry_with_style(statuses: &[TideStatus], style: Outp
     }
 
     let waves = tide_status_waves(statuses);
-    let open_count = statuses.iter().filter(|status| !status.resolved).count();
-    let resolved_count = statuses.len() - open_count;
     let review_entry_count = tide_review_entries_from_statuses(statuses).len();
     let rows = entries
         .iter()
@@ -1857,7 +1674,6 @@ fn format_tide_statuses_by_entry_with_style(statuses: &[TideStatus], style: Outp
                     cells: vec![
                         entry,
                         status.workitem.ripple.to_string(),
-                        tide_state_label(status).to_owned(),
                         status.workitem.field.clone(),
                         status.workitem.direction.to_string(),
                         tide_sources_label(status),
@@ -1870,7 +1686,6 @@ fn format_tide_statuses_by_entry_with_style(statuses: &[TideStatus], style: Outp
         vec![
             "entry".to_owned(),
             "reason".to_owned(),
-            "state".to_owned(),
             "field".to_owned(),
             "direction".to_owned(),
             "sources".to_owned(),
@@ -1879,32 +1694,18 @@ fn format_tide_statuses_by_entry_with_style(statuses: &[TideStatus], style: Outp
         style,
     );
     output.push('\n');
-    output.push_str(&tide_summary_sentence(
-        open_count,
-        resolved_count,
-        waves.len(),
-        review_entry_count,
-    ));
+    output.push_str(&tide_summary_sentence(statuses.len(), waves.len(), review_entry_count));
     output.push('\n');
 
     output
 }
 
 fn tide_summary_sentence(
-    open_count: usize, resolved_count: usize, wave_count: usize, review_entry_count: usize,
+    workitem_count: usize, wave_count: usize, review_entry_count: usize,
 ) -> String {
-    let resolved = if resolved_count == 0 {
-        String::new()
-    } else {
-        format!(
-            " and {resolved_count} resolved {}",
-            plural(resolved_count, "workitem", "workitems"),
-        )
-    };
     format!(
-        "The tide has {open_count} open {}{resolved} in {wave_count} {}, \
-         with {review_entry_count} unique {}.",
-        plural(open_count, "workitem", "workitems"),
+        "The tide has {workitem_count} {} in {wave_count} {}, with {review_entry_count} unique {}.",
+        plural(workitem_count, "workitem", "workitems"),
         plural(wave_count, "wave", "waves"),
         plural(review_entry_count, "review entry", "review entries"),
     )
@@ -1988,7 +1789,7 @@ struct TideStatusEntryGroup<'a> {
 
 fn tide_review_waves(statuses: &[TideStatus]) -> Vec<TideReviewWave> {
     let mut entries_by_ripple = BTreeMap::<EntryAddress, BTreeSet<EntryAddress>>::new();
-    for status in statuses.iter().filter(|status| !status.resolved) {
+    for status in statuses {
         entries_by_ripple
             .entry(status.workitem.ripple.clone())
             .or_default()
@@ -2003,7 +1804,7 @@ fn tide_review_waves(statuses: &[TideStatus]) -> Vec<TideReviewWave> {
 
 fn tide_review_entry_groups(statuses: &[TideStatus]) -> Vec<TideReviewEntryGroup> {
     let mut ripples_by_entry = BTreeMap::<EntryAddress, BTreeSet<EntryAddress>>::new();
-    for status in statuses.iter().filter(|status| !status.resolved) {
+    for status in statuses {
         ripples_by_entry
             .entry(status.workitem.neighbor.clone())
             .or_default()
@@ -2049,15 +1850,10 @@ fn tide_status_entry_groups(statuses: &[TideStatus]) -> Vec<TideStatusEntryGroup
 fn tide_review_entries_from_statuses(statuses: &[TideStatus]) -> Vec<EntryAddress> {
     statuses
         .iter()
-        .filter(|status| !status.resolved)
         .map(|status| status.workitem.neighbor.clone())
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
-}
-
-fn tide_state_label(status: &TideStatus) -> &'static str {
-    if status.resolved { "resolved" } else { "open" }
 }
 
 fn tide_sources_label(status: &TideStatus) -> String {

@@ -56,9 +56,12 @@ so a failing status can always explain itself.
 CLI status prints the check diagnostic block unless `--quiet` is set.
 Every human detail level prints the overall status message and compact blocker counts,
 including when `--quiet` suppresses check diagnostics.
+Tide is a report, not a blocker:
+normal status shows its workitem count,
+and blockers count only check errors, mist state, and Anchor ripples.
 A blocked status also suggests the next step:
-inspect check diagnostics, inspect mist changes, review Tide workitems,
-or review the lake, render its projection, and accept it with Anchor, in that order.
+inspect check diagnostics, inspect mist changes,
+or read the entries Tide lists and accept the lake with Anchor, in that order.
 The suggestion guides the operator; status remains read-only.
 
 `project-status-commands` owns project status command spelling and behavior.

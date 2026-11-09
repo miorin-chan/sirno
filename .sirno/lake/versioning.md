@@ -33,7 +33,6 @@ A version of Sirno design is therefore a Git commit that contains:
 - `.sirno/lake`;
 - shared mist specs when the reservoir and mist design is active;
 - `.sirno/anchor.toml`;
-- optional active `.sirno/tide.toml` review state;
 - optional `.sirno/upstream.toml` dependency pins.
 
 Anchor is not a history store.
@@ -43,7 +42,6 @@ use Git to read or check out the commit that contains those states.
 
 Tide compares the current lake against Anchor.
 A ripple is an entry-level delta between the accepted baseline and the current waterline.
-Review status is valid only while the involved entry fingerprints and ripple fingerprints match.
 After `sirno anchor update`, the current waterline becomes the accepted baseline.
 Unintaken mist ripples, stale state, conflicts, or staged misty-lake files block Anchor update
 until those ripples are intaken or discarded.

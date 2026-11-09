@@ -28,8 +28,8 @@ use crate::surface::dto::{
     SkillWrapperResult, SpellListResult, SpellRecord, StatusAnchor, StatusBlockers,
     StatusCheckPolicy, StatusRequest, StatusResult, StatusTide, StructuralEdgeStatus,
     StructuralFieldStatus, StructuralFilter, StructuralStateFilter, StructuralTarget,
-    TideChangeResult, TideResolveRequest, TideSelectionRequest, TideStatusMode, TideStatusResult,
-    UpstreamAddRequest, UpstreamCrystallizeRequest, WitnessRecordResult, WitnessResult,
+    TideStatusMode, TideStatusResult, UpstreamAddRequest, UpstreamCrystallizeRequest,
+    WitnessRecordResult, WitnessResult,
 };
 use crate::surface::error::CommandError;
 use crate::surface::output::{display_path, display_paths, output_path, query_result_rows};
@@ -41,7 +41,7 @@ use crate::{
     EntryParseError, EntryQuery, EntryStructuralMatcher, GenLinkDirectoryReport, GeneratedLinkBody,
     MetaFile, MetaRegistry, MistManifest, MistManifestEntry, MistRenderSettings, MistSpec,
     SIRNO_CONTROL_DIR_NAME, SPELL_CACHE_DIRECTORY, SirnoConfig, StructuralEdgeIndex,
-    StructuralSettings, Tide, TideEntrySnapshot, TideFile, TideStatus, UpstreamCrystallizeReport,
+    StructuralSettings, Tide, TideEntrySnapshot, TideStatus, UpstreamCrystallizeReport,
     UpstreamFile, UpstreamGitCache, UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings,
     WitnessRecord,
 };
@@ -202,34 +202,25 @@ impl SurfaceContext {
     }
     // sirno:witness:mcp-interface:end
 
-    /// Return tide statuses in structured form.
-    pub fn tide_statuses(&self, mode: TideStatusMode) -> Result<Vec<TideStatus>, CommandError> {
+    /// Return the current tide workitems in tuple order.
+    pub fn tide_statuses(&self) -> Result<Vec<TideStatus>, CommandError> {
         let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let tide_file = context.load_tide_file_or_current()?;
-        let tide = context.tide(&tide_file)?;
-        Ok(tide_statuses_for_output(&tide, mode.includes_resolved()))
+        Ok(context.tide()?.statuses().to_vec())
     }
 
-    /// Return entry addresses that still need tide review.
+    /// Return entry addresses worth reviewing for the current ripples.
     pub fn tide_review_entries(&self) -> Result<Vec<EntryAddress>, CommandError> {
         let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let tide_file = context.load_tide_file_or_current()?;
-        let tide = context.tide(&tide_file)?;
-        Ok(tide.review_entries())
+        Ok(context.tide()?.review_entries())
     }
 
-    /// Return tide review entries and optional full statuses as a JSON-first command result.
+    /// Return the tide report as a JSON-first command result.
     pub fn tide_status(&self, mode: TideStatusMode) -> Result<TideStatusResult, CommandError> {
         let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let tide_file = context.load_tide_file_or_current()?;
-        let tide = context.tide(&tide_file)?;
-        let review_entries = tide.review_entries();
-        let statuses = if mode.includes_workitems() {
-            tide_statuses_for_output(&tide, mode.includes_resolved())
-        } else {
-            Vec::new()
-        };
-        Ok(TideStatusResult { ok: review_entries.is_empty(), review_entries, statuses })
+        let tide = context.tide()?;
+        let statuses =
+            if mode.includes_workitems() { tide.statuses().to_vec() } else { Vec::new() };
+        Ok(TideStatusResult { ok: true, review_entries: tide.review_entries(), statuses })
     }
 
     /// Return repository witness records for one entry.
@@ -1358,15 +1349,6 @@ impl SurfaceContext {
     pub fn anchor_update(&self) -> Result<AnchorUpdateResult, CommandError> {
         let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
         let report = context.checked_report(CheckMode::Review)?;
-        let anchor_exists = context.anchor_path.exists();
-        let tide_file = context.load_tide_file_or_current()?;
-        if anchor_exists {
-            let tide = context.tide(&tide_file)?;
-            let open_workitems = tide.open_statuses().count();
-            if open_workitems > 0 {
-                return Err(CommandError::AnchorUpdateOpenTide { open_workitems });
-            }
-        }
         let mist_status = self.mist_status(Some(MistSpec::default_name()))?;
         if mist_status.has_ripples_or_blockers() {
             return Err(CommandError::AnchorUpdateMist(mist_status.message));
@@ -1375,15 +1357,11 @@ impl SurfaceContext {
         let anchor = context.anchor_from_report(&report)?;
         anchor.write(&context.anchor_path)?;
 
-        let cleared_tide_resolutions = tide_file.resolved.len();
-        TideFile::remove_if_exists(&context.tide_path)?;
-
         Ok(AnchorUpdateResult {
             ok: true,
             anchor_path: display_path(&context.anchor_path),
             lake_path: display_path(report.root()),
             entry_count: anchor.entries.len(),
-            cleared_tide_resolutions,
             message: format!(
                 "anchored {} entries in {}",
                 anchor.entries.len(),
@@ -1407,9 +1385,7 @@ impl SurfaceContext {
             None
         };
         let tide = if let Some(tide_context) = &tide_context {
-            let tide_file = tide_context.load_tide_file_or_current()?;
-            let tide = tide_context.tide(&tide_file)?;
-            Some(StatusTide::from_tide(&tide))
+            Some(StatusTide::from_tide(&tide_context.tide()?))
         } else {
             None
         };
@@ -1425,7 +1401,6 @@ impl SurfaceContext {
             None
         };
         let ok = check.ok
-            && tide.as_ref().is_none_or(|tide| tide.clear)
             && anchor.as_ref().is_none_or(|anchor| anchor.ok)
             && mist.as_ref().is_none_or(|mist| mist.ok || !mist.manifest_present);
         let structural_fields = report
@@ -1446,8 +1421,7 @@ impl SurfaceContext {
             .collect::<Vec<_>>();
         let structural_field_count = structural_fields.len();
         let check_policy = StatusCheckPolicy { mode: request.mode, render: settings.render };
-        let blockers =
-            StatusBlockers::from_parts(&check, tide.as_ref(), anchor.as_ref(), mist.as_ref());
+        let blockers = StatusBlockers::from_parts(&check, anchor.as_ref(), mist.as_ref());
         let message = status_message(ok, report.entries().len(), report.root(), &blockers);
         let show = request.show;
         Ok(StatusResult {
@@ -1488,58 +1462,6 @@ impl SurfaceContext {
             structural_fields: meta.structural,
         })
     }
-
-    /// Resolve tide workitems.
-    pub fn tide_resolve(
-        &self, request: TideResolveRequest,
-    ) -> Result<TideChangeResult, CommandError> {
-        let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let mut tide_file = context.load_tide_file_or_current()?;
-        let tide = context.tide(&tide_file)?;
-        let (resolutions, count) = if request.infer {
-            tide.resolve_where(|status| tide.ripple_ids().contains(&status.workitem.neighbor))
-        } else {
-            tide.resolve_where(|status| tide_selection_matches(&request, status))
-        };
-        tide_file.set_resolved(resolutions);
-        context.write_tide_file_or_remove(&tide_file)?;
-        Ok(TideChangeResult {
-            ok: true,
-            count,
-            message: format!("resolved {count} tide workitems"),
-        })
-    }
-
-    /// Remove resolved marks from tide workitems.
-    pub fn tide_unresolve(
-        &self, request: TideSelectionRequest,
-    ) -> Result<TideChangeResult, CommandError> {
-        let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let mut tide_file = context.load_tide_file_or_current()?;
-        let tide = context.tide(&tide_file)?;
-        let (resolutions, count) =
-            tide.reopen_where(|status| tide_selection_request_matches(&request, status));
-        tide_file.set_resolved(resolutions);
-        context.write_tide_file_or_remove(&tide_file)?;
-        Ok(TideChangeResult {
-            ok: true,
-            count,
-            message: format!("unresolved {count} tide workitems"),
-        })
-    }
-
-    /// Clear all tide resolutions from the Tide file.
-    pub fn tide_reset(&self) -> Result<TideChangeResult, CommandError> {
-        let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let tide_file = context.load_tide_file_or_current()?;
-        let count = tide_file.resolved.len();
-        TideFile::remove_if_exists(&context.tide_path)?;
-        Ok(TideChangeResult {
-            ok: true,
-            count,
-            message: format!("cleared {count} tide resolutions"),
-        })
-    }
 }
 
 fn status_message(ok: bool, entry_count: usize, lake: &Path, blockers: &StatusBlockers) -> String {
@@ -1557,14 +1479,6 @@ fn status_message(ok: bool, entry_count: usize, lake: &Path, blockers: &StatusBl
             "{} check {}",
             blockers.check_errors,
             plural(blockers.check_errors, "error", "errors")
-        ));
-    }
-    if let Some(open_workitems) =
-        blockers.tide_open_workitems.filter(|open_workitems| *open_workitems > 0)
-    {
-        parts.push(format!(
-            "{open_workitems} tide {}",
-            plural(open_workitems, "workitem", "workitems")
         ));
     }
     if blockers.anchor_missing.unwrap_or(false) {
@@ -1805,7 +1719,6 @@ fn move_staging_path(source: &Path) -> std::io::Result<PathBuf> {
 }
 
 struct TideContext {
-    tide_path: PathBuf,
     anchor_path: PathBuf,
     anchor_lake_path: PathBuf,
     settings: EntryDirectoryCheckSettings,
@@ -1816,25 +1729,11 @@ impl TideContext {
     fn load(config_path: &Path, lake_path: Option<&Path>) -> Result<Self, CommandError> {
         let config = SirnoConfig::from_file(config_path)?;
         Ok(Self {
-            tide_path: TideFile::path_for_config(config_path),
             anchor_path: AnchorFile::path_for_config(config_path),
             anchor_lake_path: lake_path.map(Path::to_path_buf).unwrap_or(config.lake.path.clone()),
             settings: entry_directory_check_settings(config_path, &config)?,
             lake_path: resolve_lake_path(lake_path, config_path, &config),
         })
-    }
-
-    fn load_tide_file_or_current(&self) -> Result<TideFile, CommandError> {
-        Ok(TideFile::from_file_if_exists(&self.tide_path)?.unwrap_or_default())
-    }
-
-    fn write_tide_file_or_remove(&self, file: &TideFile) -> Result<(), CommandError> {
-        if file.is_empty() {
-            TideFile::remove_if_exists(&self.tide_path)?;
-        } else {
-            file.write(&self.tide_path)?;
-        }
-        Ok(())
     }
 
     fn checked_report(&self, mode: CheckMode) -> Result<EntryDirectoryReport, CommandError> {
@@ -1857,7 +1756,7 @@ impl TideContext {
         Ok(AnchorFile::from_report(&self.anchor_lake_path, report, &structural)?)
     }
 
-    fn tide(&self, file: &TideFile) -> Result<Tide, CommandError> {
+    fn tide(&self) -> Result<Tide, CommandError> {
         let report = self.checked_report(CheckMode::Edit)?;
         let structural = report.structural().with_tide_policies_from_entries(report.entries());
         let anchor = AnchorFile::from_file_if_exists(&self.anchor_path)?;
@@ -1868,7 +1767,7 @@ impl TideContext {
             .iter()
             .map(TideEntrySnapshot::from_entry)
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(Tide::from_snapshots(&anchor_snapshots, &waterline, &structural, &file.resolved)?)
+        Ok(Tide::from_snapshots(&anchor_snapshots, &waterline, &structural)?)
     }
 }
 
@@ -2698,20 +2597,6 @@ fn plural<'a>(count: usize, singular: &'a str, plural: &'a str) -> &'a str {
     if count == 1 { singular } else { plural }
 }
 
-fn tide_selection_matches(request: &TideResolveRequest, status: &TideStatus) -> bool {
-    request.neighbors.iter().any(|id| &status.workitem.neighbor == id)
-        || request.workitems.iter().any(|workitem| &status.workitem == workitem)
-}
-
-fn tide_selection_request_matches(request: &TideSelectionRequest, status: &TideStatus) -> bool {
-    request.neighbors.iter().any(|id| &status.workitem.neighbor == id)
-        || request.workitems.iter().any(|workitem| &status.workitem == workitem)
-}
-
-fn tide_statuses_for_output(tide: &Tide, all: bool) -> Vec<TideStatus> {
-    tide.statuses().iter().filter(|status| all || !status.resolved).cloned().collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3065,7 +2950,7 @@ mod tests {
     }
 
     #[test]
-    fn summary_status_directs_pending_review_to_tide_before_anchor() {
+    fn summary_status_lists_tide_without_blocking_anchor_update() {
         use crate::surface::output::format_status_result;
 
         let (temp, context) = initialized_context();
@@ -3095,13 +2980,22 @@ mod tests {
 
         let result = context.status(StatusRequest::summary()).unwrap();
         assert!(!result.ok);
-        assert_eq!(result.blockers.tide_open_workitems, Some(1));
         assert!(result.tide.is_none());
         let rendered = format_status_result(&result, true);
-        assert!(rendered.contains("1 tide workitem"), "{rendered}");
+        assert!(!rendered.contains("tide workitem"), "{rendered}");
         assert!(rendered.contains("1 anchor ripple"), "{rendered}");
-        assert!(rendered.contains("`sirno tide status --show full`"), "{rendered}");
-        assert!(!rendered.contains("`sirno anchor update`"), "{rendered}");
+        assert!(rendered.contains("`sirno tide status`"), "{rendered}");
+        assert!(rendered.contains("`sirno anchor update`"), "{rendered}");
+
+        let normal = context
+            .status(StatusRequest::new(crate::surface::StatusMode::Normal, CheckMode::Review))
+            .unwrap();
+        assert_eq!(normal.tide.as_ref().map(|tide| tide.workitems), Some(1));
+        assert_eq!(context.tide_review_entries().unwrap(), [EntryAddress::new("beta").unwrap()]);
+
+        context.anchor_update().unwrap();
+        assert!(context.status(StatusRequest::summary()).unwrap().ok);
+        assert!(context.tide_statuses().unwrap().is_empty());
     }
 
     #[test]

@@ -31,7 +31,7 @@ but it does not add repository features.
 
 Orient to the project first.
 Read repository instructions and `Sirno.toml`.
-Call `sirno_status` to surface the lake path, tide blockers, and pending review entries.
+Call `sirno_status` to surface the lake path, blockers, and the Tide report summary.
 Run `sirno_entry_query` to enumerate the lake.
 Read the narrative routes first:
 introduction, methodology, the README entry,
@@ -112,10 +112,9 @@ Validate at the review boundary.
 Run `sirno_mist_render` after reservoir metadata changes.
 Run `sirno_status` in edit mode and review mode before treating the work as complete.
 Run `sirno_entry_witness` on entries whose evidence changed.
-If `sirno_status` reports an open tide,
-walk workitems with `sirno_tide_status`
-and resolve them with `sirno_tide_resolve` or `sirno_tide_unresolve`
-once the curation pass is otherwise complete.
+Once the curation pass is otherwise complete,
+read the entries `sirno_tide_status` lists for the change
+and update any whose claims no longer hold.
 If an entry belongs to a glacier,
 change it in its upstream lake and refresh it with `sirno_upstream_update`.
 

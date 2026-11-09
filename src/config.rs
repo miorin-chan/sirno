@@ -80,31 +80,6 @@ impl CheckSettings {
     }
 }
 
-/// Optional tutorial output settings.
-///
-/// Invariant: table presence enables configured tutorial text for recoverable command failures.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct TutorialSettings {
-    /// Show tutorial text when anchor update is blocked by open tide workitems.
-    pub anchor_update_tide: bool,
-    /// Include first-anchor bootstrap context in the anchor update tide tutorial.
-    pub anchor_bootstrap_tide: bool,
-}
-
-impl TutorialSettings {
-    /// Construct tutorial settings with every current tutorial enabled.
-    pub fn all() -> Self {
-        Self { anchor_update_tide: true, anchor_bootstrap_tide: true }
-    }
-}
-
-impl Default for TutorialSettings {
-    fn default() -> Self {
-        Self::all()
-    }
-}
-
 /// Configured charm execution policy.
 ///
 /// Invariant: `enabled` contains each charm entry address at most once.
@@ -540,7 +515,6 @@ impl WitnessSettings {
 /// `repo.members`, when present, contains relative member paths or globs for witness lookup.
 /// `witness` controls the delimiter syntax for repository witness blocks.
 /// `check` controls optional structural check families.
-/// `tutorial`, when present, enables tutorial output for recoverable command failures.
 /// `charm` controls local charm enablement.
 /// Relative paths are resolved against the directory containing `Sirno.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -560,9 +534,6 @@ pub struct SirnoConfig {
     /// Structural check settings.
     #[serde(default)]
     pub check: CheckSettings,
-    /// Optional tutorial output settings.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tutorial: Option<TutorialSettings>,
     /// Configured charm execution policy.
     #[serde(default, skip_serializing_if = "CharmSettings::is_empty")]
     pub charm: CharmSettings,
@@ -579,7 +550,6 @@ impl SirnoConfig {
             repo: None,
             witness: WitnessSettings::standard(),
             check: CheckSettings::default(),
-            tutorial: None,
             charm: CharmSettings::default(),
         }
     }
@@ -588,12 +558,6 @@ impl SirnoConfig {
     /// Return this config with a configured Sirno Lake path.
     pub fn with_lake(mut self, lake: impl Into<PathBuf>) -> Self {
         self.lake.path = lake.into();
-        self
-    }
-
-    /// Return this config with tutorial output enabled.
-    pub fn with_tutorial(mut self) -> Self {
-        self.tutorial = Some(TutorialSettings::all());
         self
     }
 
@@ -799,27 +763,6 @@ impl ConfigRenderer {
                     "Require generated footers to match current metadata during checks.",
                 )?;
             }
-            // sirno:witness:project-config-comments:end
-        }
-
-        if let Some(tutorial) = config.tutorial {
-            self.out.push('\n');
-            self.push_table("tutorial");
-            // sirno:witness:project-config-comments:begin
-            self.out.push_str(
-                "# Presence of this table enables tutorial text for recoverable command failures.\n",
-            );
-            self.out.push_str("# Remove this table to keep CLI errors terse.\n");
-            self.push_field(
-                "anchor_update_tide",
-                &tutorial.anchor_update_tide,
-                "Show tutorial text when anchor update is blocked by open tide workitems.",
-            )?;
-            self.push_field(
-                "anchor_bootstrap_tide",
-                &tutorial.anchor_bootstrap_tide,
-                "Include first-anchor bootstrap context in the anchor update tide tutorial.",
-            )?;
             // sirno:witness:project-config-comments:end
         }
 
@@ -1131,7 +1074,6 @@ path = "docs"
         assert_eq!(config.witness, test_witness_syntax());
         assert_eq!(config.check, CheckSettings::default());
         assert!(config.check.render_enabled());
-        assert_eq!(config.tutorial, None);
         assert_eq!(config.charm, CharmSettings::default());
     }
 
@@ -1262,34 +1204,6 @@ path = "docs"
 
         assert_eq!(config.check, CheckSettings { render: None });
         assert!(config.check.render_enabled());
-    }
-
-    #[test]
-    fn parses_tutorial_settings() {
-        let default_tutorial = parse_config(
-            r#"
-[lake]
-path = "docs"
-
-[tutorial]
-"#,
-        );
-        let selected_tutorial = parse_config(
-            r#"
-[lake]
-path = "docs"
-
-[tutorial]
-anchor_update_tide = false
-anchor_bootstrap_tide = true
-"#,
-        );
-
-        assert_eq!(default_tutorial.tutorial, Some(TutorialSettings::all()));
-        assert_eq!(
-            selected_tutorial.tutorial,
-            Some(TutorialSettings { anchor_update_tide: false, anchor_bootstrap_tide: true })
-        );
     }
 
     #[test]
@@ -1764,10 +1678,6 @@ delimiters = []
             repo: Some(RepoSettings { members: vec![RepoMember::new("src").unwrap()] }),
             witness: test_witness_syntax(),
             check: CheckSettings { render: Some(false) },
-            tutorial: Some(TutorialSettings {
-                anchor_update_tide: true,
-                anchor_bootstrap_tide: false,
-            }),
             charm: CharmSettings { enabled: vec![EntryAddress::new("format-spell").unwrap()] },
         };
 
@@ -1802,19 +1712,6 @@ delimiters = []
         assert!(!source.contains("# Closing witness delimiter regex."));
         assert!(source.contains("# Require generated footers"));
         assert!(source.contains("render = false"));
-        assert!(source.contains("[tutorial]"));
-        assert!(source.contains(
-            "# Presence of this table enables tutorial text for recoverable command failures."
-        ));
-        assert!(source.contains("# Remove this table to keep CLI errors terse."));
-        assert!(source.contains(
-            "# Show tutorial text when anchor update is blocked by open tide workitems."
-        ));
-        assert!(source.contains(
-            "# Include first-anchor bootstrap context in the anchor update tide tutorial."
-        ));
-        assert!(source.contains("anchor_update_tide = true"));
-        assert!(source.contains("anchor_bootstrap_tide = false"));
         assert!(source.contains("[charm]"));
         assert!(
             source
@@ -1825,7 +1722,7 @@ delimiters = []
         assert!(!source.contains("[render]"));
         assert!(!source.contains("[render.structural]"));
         assert_before(&source, "[upstreams.core]", "[repo]");
-        assert_before(&source, "[tutorial]", "[charm]");
+        assert_before(&source, "[repo]", "[charm]");
     }
 
     #[test]

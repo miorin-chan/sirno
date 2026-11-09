@@ -16,7 +16,7 @@ It explains the relationship between named design entries, repository evidence, 
 then gives the reader a runnable path to an accepted design change.
 
 The onboarding example covers project setup, entry creation, witness inspection,
-an actual dependency-review obligation, and acceptance into Anchor.
+an actual dependency-review report, and acceptance into Anchor.
 Expected outputs explain pending review and identify successful completion.
 Editing guidance distinguishes canonical source from projections and states generated-region ownership.
 Agent setup explains the connection and skill entry point needed to perform the same project work.

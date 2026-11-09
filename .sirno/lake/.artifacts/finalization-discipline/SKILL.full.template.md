@@ -1,8 +1,8 @@
 ---
 name: sirno-finalizer
 description: >-
-  Finalize reviewed Sirno work: validate the lake, clear Tide, update Anchor, stage scoped files,
-  and commit by default.
+  Finalize reviewed Sirno work: validate the lake, read the Tide report, update Anchor,
+  stage scoped files, and commit by default.
 ---
 
 # Sirno Finalizer
@@ -12,7 +12,7 @@ description: >-
 Use this skill at a Sirno review boundary.
 It accepts the current waterline after the active change has been shaped by editing skills.
 It refreshes Sirno and Git state, reviews the larger design shape,
-validates the lake, clears Tide, updates Anchor, stages narrowly, and commits by default.
+validates the lake, reads the Tide report, updates Anchor, stages narrowly, and commits by default.
 
 The finalizer is not a substitute for editing.
 If the change still needs source, lake, witness, artifact, or skill-synthesis work,
@@ -46,7 +46,7 @@ Call `sirno_cwd` again before switching projects in the same server process.
 1. Scope the active change.
    Read repository instructions and `Sirno.toml`.
    If `Sirno.toml` is missing, report that the repository is not Sirno-managed.
-   Call `sirno_status` to see lake path, mist state, Tide state, and review checks.
+   Call `sirno_status` to see lake path, mist state, Tide report, and review checks.
    Inspect `git status --short` before staging anything.
    Identify the files and entries that belong to the user's current request.
    Leave unrelated dirty work untouched.
@@ -78,15 +78,15 @@ Call `sirno_cwd` again before switching projects in the same server process.
    Run the formatter, tests, and checks that fit the changed repository material.
    For Rust changes in the Sirno source repository, run `cargo fmt` and `cargo clippy`.
 
-4. Clear Tide and update Anchor.
-   If Tide is open, inspect workitems with `sirno_tide_status`.
-   Resolve only obligations explained by the reviewed current change.
-   Use inference when the ripple and neighbor changed together and the shared review is clear.
-   Use explicit neighbor or workitem resolution when a reviewed ripple affects older neighbors.
-   If a workitem points to unrelated user work, stale projection state, or unclear design impact,
-   stop and report the blocker instead of forcing acceptance.
-   Call `sirno_anchor_update` only after review checks pass, mist status is clean,
-   and Tide is clear.
+4. Read the Tide report and update Anchor.
+   Call `sirno_tide_status` to list the entries near each ripple.
+   Read the listed entries whose claims the reviewed change could make stale,
+   and return to an editing skill when one no longer holds.
+   The report is a reading list, not a checklist:
+   skip neighbors whose claims the change cannot affect.
+   If the report points at unrelated user work or unclear design impact,
+   stop and report it instead of accepting.
+   Call `sirno_anchor_update` only after review checks pass and mist status is clean.
    Then call `sirno_status` and confirm the anchor is current.
    If Anchor refuses the update, inspect the reported blocker and return to the relevant step.
 
@@ -105,7 +105,6 @@ Call `sirno_cwd` again before switching projects in the same server process.
    If the finalization discovered unrelated changes, leave them unstaged and report them.
    After the commit, confirm a clean worktree,
    current Anchor,
-   clear Tide,
    and clean mist status.
    Report the commit hash and the validations that passed.
 
@@ -117,8 +116,8 @@ report that the repository is not Sirno-managed and do not continue.
 If mist status is dirty,
 render, intake, or report the exact projection blocker before updating Anchor.
 
-If Tide cannot be resolved from the reviewed change,
-leave Anchor unchanged and report the unresolved entries or workitems.
+If a listed neighbor no longer holds and its fix is outside the current request,
+leave Anchor unchanged and report the entry.
 
 If tests or checks fail,
 do not update Anchor or commit until the failure is fixed or the user explicitly accepts the risk.

@@ -37,7 +37,7 @@ That move is not free.
 It demands re-understanding.
 In a more familiar word, we need to learn.
 The *waterline* moves,
-the *anchor baseline* reopens dependent review through *tide*,
+*tide* lists the neighboring *entries* the change may affect,
 and the project pays the cognitive cost of the change once,
 deliberately,
 instead of accruing it as silent drift.

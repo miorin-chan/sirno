@@ -39,7 +39,7 @@ Start every repository edit in the configured lake.
 Read repository instructions, `Sirno.toml`, and the entries that govern the requested work.
 If `Sirno.toml` is missing, report that the repository is not currently Sirno-managed,
 then prompt the user to start with `sirno init`.
-Call `sirno_status` early to surface the lake path, tide blockers, and pending review entries.
+Call `sirno_status` early to surface the lake path, blockers, and the Tide report summary.
 Use `sirno_entry_query` for discovery,
 follow the active project's configured structural relations,
 and inspect existing evidence with `sirno_entry_witness` before editing repository material.
@@ -86,9 +86,8 @@ Validate at the review boundary.
 Run `sirno_mist_render` after reservoir metadata changes,
 then run `sirno_status` in edit and review modes.
 Run direct witness queries for changed evidence.
-If `sirno_status` reports an open tide,
-walk workitems with `sirno_tide_status` and resolve them with
-`sirno_tide_resolve` or `sirno_tide_unresolve` rather than ignoring the blocker.
+Read the entries `sirno_tide_status` lists for the change
+and update any whose claims no longer hold.
 If an entry belongs to a glacier,
 change it in its upstream lake and refresh it with `sirno_upstream_update`.
 If checks are blocked, report the blocker and still validate entry parsing,

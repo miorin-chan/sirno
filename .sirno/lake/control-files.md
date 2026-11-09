@@ -30,7 +30,6 @@ The file-specific entries own schema, lifecycle, write path, and subsystem meani
 |---|---|---|
 | `.sirno/anchor.toml` | `anchor-file` | Accepted lake baseline. |
 | `.sirno/meta.toml` | `meta-registry` | Generated meta registry lockfile. |
-| `.sirno/tide.toml` | `tide-review-file` | Active Tide review state. |
 | `.sirno/upstream.toml` | `upstream-file` | Generated upstream dependency pins. |
 
 ## Merge Validity
@@ -42,7 +41,6 @@ Sirno should install merge drivers for the target files:
 ```gitattributes
 .sirno/anchor.toml merge=sirno-anchor
 .sirno/meta.toml merge=sirno-meta
-.sirno/tide.toml merge=sirno-tide
 .sirno/upstream.toml merge=sirno-upstream
 ```
 
@@ -54,4 +52,4 @@ and leave explicit follow-up work to Sirno or the user.
 
 This rule keeps destructive Git operations conservative.
 The file remains parseable,
-and Sirno commands report semantic drift or open Tide work instead of failing on broken TOML.
+and Sirno commands report semantic drift instead of failing on broken TOML.

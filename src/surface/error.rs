@@ -8,7 +8,7 @@ use thiserror::Error;
 use crate::{
     AnchorError, CharmError, ConfigError, EntryAddress, EntryAddressError, EntryArtifactPathError,
     EntryAtomError, EntryDirectoryError, EntryParseError, GeneratedLinkError, MetaRegistryError,
-    MistError, TideError, TideFileError, UpstreamError, UpstreamFileError, WitnessError,
+    MistError, TideError, UpstreamError, UpstreamFileError, WitnessError,
 };
 
 /// Error raised while running the CLI.
@@ -188,12 +188,6 @@ pub enum CommandError {
     /// Generated-footer masking cannot compose with another ripgrep preprocessor.
     #[error("generated-footer filtering cannot be combined with `rg --pre`")]
     RgPreprocessorConflict,
-    /// Anchor update requires all current tide workitems to be reviewed.
-    #[error("anchor update blocked by {open_workitems} open tide workitems")]
-    AnchorUpdateOpenTide {
-        /// Number of open workitems.
-        open_workitems: usize,
-    },
     /// Anchor update requires editable mist projections to be clean.
     #[error("anchor update blocked by mist state: {0}")]
     AnchorUpdateMist(String),
@@ -325,9 +319,6 @@ pub enum CommandError {
     /// Tide operation failed.
     #[error(transparent)]
     Tide(#[from] TideError),
-    /// Tide file operation failed.
-    #[error(transparent)]
-    TideFile(#[from] TideFileError),
     /// Upstream operation failed.
     #[error(transparent)]
     Upstream(#[from] UpstreamError),
@@ -395,10 +386,6 @@ impl CommandError {
             | Self::RgPreprocessorConflict => {
                 Some("Use `--with-generated-footer` instead of `rg --pre`.".to_owned())
             }
-            | Self::AnchorUpdateOpenTide { .. } => Some(
-                "Review open tide workitems with `sirno tide resolve`, then retry the anchor update."
-                    .to_owned(),
-            ),
             | Self::AnchorUpdateMist(_) => Some(
                 "Re-render the editable mist projection with `sirno mist render`, then retry."
                     .to_owned(),

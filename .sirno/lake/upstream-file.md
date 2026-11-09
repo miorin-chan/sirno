@@ -29,7 +29,6 @@ Branch and tag upstreams stay pinned to that commit until explicit update.
 Commit-pinned upstreams already name their resolved commit.
 
 Anchor state belongs in `.sirno/anchor.toml`.
-Active review state belongs in `.sirno/tide.toml`.
 
 Sirno writes the upstream file by rendering a complete TOML file to a sibling temporary path
 and renaming it into place.

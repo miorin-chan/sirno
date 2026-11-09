@@ -25,17 +25,14 @@ Project status reports Anchor freshness and current ripples.
 | MCP | `sirno_anchor_update` | Writes the current lake as the accepted baseline. |
 
 Anchor update runs review-mode lake checks,
-derives Tide from Anchor and the current waterline,
-requires every open workitem to be resolved,
-writes `.sirno/anchor.toml`,
-and clears obsolete Tide review state.
+requires a clean default mist,
+and writes `.sirno/anchor.toml`.
 The first update initializes Anchor from the current lake.
-Later updates require a clear Tide.
 
 `anchor-commands` owns Anchor command spelling and behavior.
 `anchor` owns the accepted-baseline subsystem.
 `project-status-commands` owns read-only Anchor health reporting.
-`tide` owns review obligations created from Anchor differences.
+`tide` owns the review report derived from Anchor differences.
 
 The *repository witnesses* for this entry should show CLI and MCP command dispatch
 and the shared surface-context operations that perform Anchor work.

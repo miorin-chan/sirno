@@ -373,11 +373,11 @@ fn format_status_result_with_style(
             ));
         } else {
             output.push_str(&format!(
-                "tide: {} open {} in {} {}, {} review {}\n",
-                tide.open_workitems,
-                plural(tide.open_workitems, "workitem", "workitems"),
-                tide.open_waves,
-                plural(tide.open_waves, "wave", "waves"),
+                "tide: {} {} in {} {}, {} review {}\n",
+                tide.workitems,
+                plural(tide.workitems, "workitem", "workitems"),
+                tide.waves,
+                plural(tide.waves, "wave", "waves"),
                 tide.review_entries,
                 plural(tide.review_entries, "entry", "entries")
             ));
@@ -430,10 +430,8 @@ fn format_status_result_with_style(
             "inspect diagnostics with `sirno status --show full`"
         } else if result.blockers.mist_blocker_count() > 0 {
             "inspect projection changes with `sirno mist status`"
-        } else if result.blockers.tide_open_workitems.unwrap_or(0) > 0 {
-            "review affected entries with `sirno tide status --show full`"
         } else if result.blockers.has_anchor_blocker() {
-            "review the lake, run `sirno mist render`, then accept it with `sirno anchor update`"
+            "review the entries `sirno tide status` lists, then accept the lake with `sirno anchor update`"
         } else {
             "inspect project details with `sirno status --show full`"
         };

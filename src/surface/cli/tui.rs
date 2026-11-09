@@ -106,14 +106,6 @@ pub(crate) struct TuiAreas {
     pub(crate) footer: Rect,
 }
 
-/// Main table, selected-row detail, and footer areas for utility TUIs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct TuiDetailAreas {
-    pub(crate) table: Rect,
-    pub(crate) detail: Rect,
-    pub(crate) footer: Rect,
-}
-
 /// Run a terminal UI and restore the terminal before returning.
 pub(crate) fn run_terminal_ui(
     run: impl FnOnce(&mut DefaultTerminal) -> Result<ExitCode, CommandError>,
@@ -157,21 +149,6 @@ pub(crate) fn table_footer_areas(frame: &Frame<'_>, footer_height: u16) -> TuiAr
     TuiAreas { table: chunks[0], footer: chunks[1] }
 }
 // sirno:witness:utility-commands:end
-
-/// Split a utility TUI into a main table, detail panel, and bottom key/message footer.
-pub(crate) fn table_detail_footer_areas(
-    frame: &Frame<'_>, detail_height: u16, footer_height: u16,
-) -> TuiDetailAreas {
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Min(5),
-            Constraint::Length(detail_height),
-            Constraint::Length(footer_height),
-        ])
-        .split(frame.area());
-    TuiDetailAreas { table: chunks[0], detail: chunks[1], footer: chunks[2] }
-}
 
 /// Standard header style for utility TUI tables.
 pub(crate) fn header_style() -> Style {

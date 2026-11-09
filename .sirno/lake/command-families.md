@@ -26,7 +26,7 @@ It does not own the behavior of any listed family.
 | `anchor-commands` | Accepted-baseline updates. |
 | `mist-commands` | Mist status, intake, render, and generated navigation cleanup. |
 | `upstream-commands` | Upstream declaration, crystallization, update, and status. |
-| `tide-commands` | Dependency review status and resolution. |
+| `tide-commands` | Dependency review report. |
 | `utility-commands` | Local operator maintenance commands. |
 | `charm-and-spell-commands` | Charm preparation and spell invocation. |
 

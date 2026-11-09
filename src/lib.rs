@@ -41,8 +41,8 @@ pub use crate::check::{
 };
 pub use crate::config::{
     CONFIG_FILE_NAME, CharmSettings, CheckSettings, ConfigError, LakeSettings, RepoMember,
-    RepoSettings, SirnoConfig, TutorialSettings, UpstreamRef, UpstreamSettings,
-    UpstreamSettingsMap, WitnessDelimiterSettings, WitnessSettings,
+    RepoSettings, SirnoConfig, UpstreamRef, UpstreamSettings, UpstreamSettingsMap,
+    WitnessDelimiterSettings, WitnessSettings,
 };
 pub use crate::entry::{
     Entry, EntryIntrinsicFields, EntryMeta, EntryMetaType, EntryMetadata, EntryParseError,
@@ -75,8 +75,7 @@ pub use crate::structural::{
     StructuralRippleSettings, StructuralSettings, StructuralTideSettings,
 };
 pub use crate::tide::{
-    TIDE_FILE_NAME, TIDE_FILE_SCHEMA, Tide, TideEntrySnapshot, TideError, TideFile, TideFileError,
-    TideResolution, TideSource, TideStatus, TideWorkitem, TideWorkitemParseError,
+    Tide, TideEntrySnapshot, TideError, TideSource, TideStatus, TideWorkitem, TideWorkitemError,
 };
 pub use crate::upstream::{
     UPSTREAM_FILE_NAME, UpstreamCrystallizeReport, UpstreamError, UpstreamFile, UpstreamFileError,

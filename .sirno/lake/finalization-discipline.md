@@ -42,8 +42,8 @@ return to the appropriate editing skill before accepting the waterline.
 
 After that reader pass,
 validate the lake and changed repository material,
-walk Tide obligations that the reviewed change explains,
-update Anchor only when checks pass and Tide is clear,
+read the entries the Tide report lists for the reviewed change,
+update Anchor only when checks pass,
 then stage and commit the scoped change by default.
 Unrelated dirty files belong to the user and stay outside the finalization set.
 If finalization cannot complete,

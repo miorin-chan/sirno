@@ -48,8 +48,8 @@ After switching projects, read it again after rebinding.
    Read repository instructions and `Sirno.toml`.
    If `Sirno.toml` is missing, report that the repository is not Sirno-managed
    and prompt the user to start with `sirno init`.
-   Call `sirno_status` to surface the lake path, tide blockers,
-   and any pending review entries.
+   Call `sirno_status` to surface the lake path, blockers,
+   and the Tide report summary.
    Query the active lake with `sirno_entry_query`,
    then read the few candidate entries that govern the request.
    Follow the active project's configured link relations.
@@ -108,9 +108,8 @@ Run `sirno_status` in edit mode and review mode before treating the work as comp
 Run `sirno_entry_witness` against any entry whose evidence changed.
 Run the formatter, tests, and checks that fit the active repository.
 
-If `sirno_status` reports an open tide,
-walk workitems with `sirno_tide_status`,
-then use `sirno_tide_resolve` or `sirno_tide_unresolve` rather than ignoring the blocker.
+Read the entries `sirno_tide_status` lists for the change
+and update any whose claims no longer hold.
 If an entry belongs to a glacier,
 change it in its upstream lake and refresh it with `sirno_upstream_update`.
 

@@ -1211,23 +1211,6 @@ path = ".sirno/anchor.toml"
     }
 
     #[test]
-    fn rejects_tide_state() {
-        let error = toml::from_str::<UpstreamFile>(
-            r#"
-[[tide.resolved]]
-ripple = "ripple"
-field = "belongs"
-direction = "to"
-neighbor = "neighbor"
-fingerprint = "sha256:abc"
-"#,
-        )
-        .unwrap_err();
-
-        assert!(error.to_string().contains("unknown field"));
-    }
-
-    #[test]
     fn upstream_file_write_replaces_existing_file() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join(".sirno").join(UPSTREAM_FILE_NAME);

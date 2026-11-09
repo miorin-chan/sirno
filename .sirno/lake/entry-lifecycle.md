@@ -41,7 +41,7 @@ not a flag stored on the entry file.
 
 ```mermaid
 stateDiagram-v2
-    working --> reviewed: check succeeds and tide is clear
+    working --> reviewed: check succeeds
     reviewed --> aligned: anchor update
     reviewed --> working: edit again
 
@@ -61,7 +61,7 @@ in working state.
 A rename changes the *entry address*.
 For Anchor, the old path and new path are different entry records.
 
-`reviewed` means the working file set passed the checks and Tide review required by Anchor update.
+`reviewed` means the working file set passed the checks required by Anchor update.
 It is a gate, not a stored state.
 A later edit, stale generated footer, bad structural reference, bad witness reference, parse error,
 or unsupported lake file can remove this gate.

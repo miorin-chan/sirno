@@ -30,8 +30,7 @@ Its local contract is accepted-state comparison:
 - write the accepted baseline to `.sirno/anchor.toml`;
 - compare the current waterline against that baseline;
 - expose current ripples through project status;
-- accept a new baseline only after review-mode checks and Tide review pass;
-- clear obsolete Tide review state after the current waterline is accepted.
+- accept a new baseline only after review-mode checks pass.
 
 ## Command Surface
 
@@ -47,7 +46,6 @@ These related entries are the review route through those contracts:
 - *Anchor File* defines `.sirno/anchor.toml` and fingerprint semantics.
 - *Control Files* defines `.sirno/` placement, target file ownership, and merge validity.
 - *Tide* defines how Anchor differences become review work.
-- *Tide Resolution* and *Tide Review File* define persisted review state.
 - *Upstream File* defines upstream dependency pins.
 - *Versioning* defines the boundary between Git history and Sirno accepted baselines.
 
@@ -56,11 +54,10 @@ These related entries are the review route through those contracts:
 Project status compares the current waterline against `.sirno/anchor.toml`.
 If Anchor is absent, Tide treats the current lake as added against an empty baseline.
 Anchor update writes a new `.sirno/anchor.toml`
-after review-mode checks pass,
-Tide has no open workitems,
+after review-mode checks pass
 and the default editable mist has no pending ripples or blockers.
-The update also clears active Tide review state
-because the current waterline has become the accepted baseline.
+Tide does not gate the update;
+its report is the reading list a reviewer uses before accepting.
 
 Anchor keeps history responsibilities in Git.
 It stores accepted fingerprints for comparison,

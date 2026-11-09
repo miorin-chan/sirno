@@ -16,8 +16,7 @@ The file configures the reservoir path and the project-level policies
 that Sirno needs before it can read the lake.
 It may also configure repository witness lookup,
 Git-backed upstream lakes,
-check flags,
-and optional tutorial output.
+and check flags.
 
 The main tables are:
 
@@ -29,7 +28,6 @@ The main tables are:
 | `[repo].members` | Lists repository paths or globs scanned for witness blocks. |
 | `[[witness.delimiters]]` | Configures one witness delimiter syntax. |
 | `[check]` | Overrides project check flags. |
-| `[tutorial]` | Enables extra CLI tutorial text for recoverable failures. |
 
 Path selection follows three rules:
 
@@ -70,20 +68,13 @@ Omitting the table or an individual check flag leaves that check enabled.
 Malformed generated-link sentinels remain errors,
 because malformed sentinels make Sirno ownership ambiguous.
 
-`[tutorial]` is optional.
-When present,
-Sirno shows enabled tutorials after matching recoverable command failures.
-`[tutorial].anchor_update_tide` explains an anchor update blocked by open Tide workitems.
-`[tutorial].anchor_bootstrap_tide` adds first-anchor context to that tutorial.
-Removing the table silences all tutorial text.
-
 `Sirno.toml` does not register intrinsic or structural metadata fields.
 Sirno discovers those fields from lake entries that define `meta.type`.
 An intrinsic or structural entry address is the metadata field name.
 Structural relation order is entry-address order.
 
 Config comments, setup commands, utility commands, control files,
-generated navigation, and Tide review state have their own entry homes.
+and generated navigation have their own entry homes.
 `project-config-comments` owns the exact generated comments.
 `project-setup-commands`, `utility-commands`, and `lake-commands` own command behavior.
 `control-files` owns shared `.sirno/` control-file placement.

@@ -35,7 +35,7 @@ prerequisite = [
 ]
 
 [entries.anchor]
-fingerprint = "sha256:0c285676e9acf88e9adc09c5749218a43317709b61827a98a9f6d77ef1cebd28"
+fingerprint = "sha256:e795a8b3cd5c9092cc6ce44272cfa4839a7cca88c5093763172d5d010662cfa1"
 belongs = ["lake-review"]
 prerequisite = [
     "lake",
@@ -44,7 +44,7 @@ prerequisite = [
 refines = ["versioning"]
 
 [entries.anchor-commands]
-fingerprint = "sha256:59d46b6cbfb87cf5921832b67f353e8a234572ca21df288da143a8763b2b0cd9"
+fingerprint = "sha256:9ef1c962897e217014cba888213693a40e146fca982345c0d2519a5ee7c36780"
 belongs = ["anchor"]
 prerequisite = [
     "anchor",
@@ -148,7 +148,7 @@ belongs = ["interfaces"]
 prerequisite = ["project-config"]
 
 [entries.command-families]
-fingerprint = "sha256:0940f2a723dc7f14f9850c46f98091eecb73454c11cfde398404e2bfd15874e2"
+fingerprint = "sha256:b15487e8a4488c6bf92d945d7e6323631fbcfa01464f75511cec074839564e81"
 belongs = ["interfaces"]
 prerequisite = [
     "cli-interface",
@@ -166,7 +166,7 @@ prerequisite = ["concept"]
 refines = ["documentation-driven-development"]
 
 [entries.control-files]
-fingerprint = "sha256:a488a4473c874fad0f36655af9f4911efff1916a563e62c62fe5fdada872df8b"
+fingerprint = "sha256:ed8b8a43fab811f92c86ac9816bf85936a99f626eb49c73aa535092c8b3055d2"
 belongs = ["project-config"]
 prerequisite = ["project-config"]
 refines = ["project-config"]
@@ -210,7 +210,7 @@ belongs = ["interfaces"]
 refines = ["structural-check"]
 
 [entries.documentation-driven-development]
-fingerprint = "sha256:c7dc0616bcca2555cff45c8367f6c18c430430206d2b545744316f101b5e2b15"
+fingerprint = "sha256:b7e40684a3073e85cc1e7e2cefa523a000fe16c20d279630270e138e22de0c64"
 belongs = ["narrative"]
 prerequisite = [
     "introduction",
@@ -276,7 +276,7 @@ prerequisite = [
 ]
 
 [entries.entry-lifecycle]
-fingerprint = "sha256:31ca076cd59b6a4b1e46c33009148a661c03195ad634c7de9dc5e2fe2f6a389c"
+fingerprint = "sha256:085b7966b67a50d2332212d7bdf884eb5ed9436d43f4ff063b221e5735f89df6"
 belongs = ["entry"]
 prerequisite = [
     "entry",
@@ -306,8 +306,8 @@ prerequisite = [
 ]
 
 [entries.finalization-discipline]
-fingerprint = "sha256:10e2a806a4012dd53f789574dd1657945b36bbecbdb3fb4eedb08305a8b2e5e0"
-artifact_fingerprint = "sha256:9f5ff9a902f59b3356f22699484c2f95f4e4d79b68844d5f5e4bd61501510d81"
+fingerprint = "sha256:3d352bf783611865f9bd6b1a778add2b1eac4fe4d5f4c14c2686154f1ec00b34"
+artifact_fingerprint = "sha256:491518a9ea13089aa11fc8ce1ac4992b44bd78a60fe04c3bb4b591b51d78e1ee"
 belongs = ["agent-skills"]
 prerequisite = [
     "agent-skills",
@@ -323,7 +323,7 @@ belongs = ["sirno"]
 prerequisite = ["sirno"]
 
 [entries.future-work]
-fingerprint = "sha256:84dc3dacfc9320624b65ba325feacea1a62193e8f46e1b4a1f461dd8845df1e8"
+fingerprint = "sha256:f48f8637b0d2e7f48d0ca418a299a8dafa4b8b2f983c22479966b69fbcd6b4ca"
 belongs = ["sirno"]
 prerequisite = ["sirno"]
 
@@ -355,7 +355,7 @@ prerequisite = [
 ]
 
 [entries.immutable-update]
-fingerprint = "sha256:ef3cd1187fc4b93340f1473337676e9a58cca4f391010fff3d3a5da3148fc57d"
+fingerprint = "sha256:abaca7fe0679f8334fbd64df5354d99ecb7882569cff89c31b21fb275a26b34f"
 belongs = ["methodology"]
 prerequisite = [
     "methodology",
@@ -443,8 +443,8 @@ prerequisite = [
 ]
 
 [entries.lake-curation-discipline]
-fingerprint = "sha256:523e1b61a94c8d94b70e89f1dfbb1ee8034f39863c7c6f87a65ded02b37816a0"
-artifact_fingerprint = "sha256:85d11ab58809be52842c20fe14ee8921240e385698e6d44856992bebb45c9763"
+fingerprint = "sha256:64593050addc992978c3514b54a21717a58ad49c252eb131326bac8c56e0ae84"
+artifact_fingerprint = "sha256:96bf3de7fdaeff8fd61edb59f73c48dd04127c26f99e751031a746636aec0981"
 belongs = ["agent-skills"]
 prerequisite = [
     "agent-skills",
@@ -466,7 +466,7 @@ prerequisite = [
 ]
 
 [entries.lake-review]
-fingerprint = "sha256:576bc924cd5cc561701537e0c979e47f52537da0521d13fbd3b72a8694434656"
+fingerprint = "sha256:479508cc7d8ec691208cc4a9d9a41e28df93cf1d02d7e8975aa3037e1f3b381f"
 belongs = ["lake"]
 prerequisite = [
     "lake",
@@ -517,7 +517,7 @@ prerequisite = [
 ]
 
 [entries.mcp-interface]
-fingerprint = "sha256:079777bb38979e1580310754c897845314d50062c113ccb43bf2681ba3bb7f64"
+fingerprint = "sha256:0da426b08a6b00d3f7673566b0667681e4b5c2a835ac9512289f8aed9bd86262"
 belongs = ["interfaces"]
 prerequisite = ["project-config"]
 
@@ -630,14 +630,13 @@ prerequisite = [
 refines = ["interactive-narrative-session"]
 
 [entries.observer]
-fingerprint = "sha256:8bf185db59dc5c237694e697a157ffc9b333c0ec32259473151512be00da9d51"
+fingerprint = "sha256:a735b41664eff5df9d1dd0cb07dcf88a45e666c91a265f5ee7487b4b0c736ed6"
 belongs = ["lake-review"]
 prerequisite = [
     "anchor-file",
     "ripple",
     "tide",
     "tide-workitem",
-    "tide-resolution",
     "structural-check",
     "structural-edge-policy",
     "meta-type",
@@ -668,7 +667,7 @@ belongs = ["structural"]
 prerequisite = ["structural"]
 
 [entries.project-config]
-fingerprint = "sha256:382824e675b0e2281eb3e9f40dc1cbb6dbedc1182973e1f21008e7263811fb03"
+fingerprint = "sha256:b10b9ddce26d27ac90149febe50c2fac1db0277235012412777b52450d081de7"
 belongs = ["sirno"]
 prerequisite = [
     "repo",
@@ -676,7 +675,7 @@ prerequisite = [
 ]
 
 [entries.project-config-comments]
-fingerprint = "sha256:3ead9de527b81510530de5dabe157e7ce5ebd4936a39eef26543fe129457b927"
+fingerprint = "sha256:61395ce6bdf12fe6f473d4701d67e7138268c720dff1839e90abab9d5896f22d"
 belongs = ["project-config"]
 prerequisite = ["project-config"]
 
@@ -697,7 +696,7 @@ prerequisite = [
 refines = ["command-families"]
 
 [entries.project-status-commands]
-fingerprint = "sha256:6bca98478ec5a1b47f526f11e279f92d1ad16fe6e374f5f92c75a245dc95df8e"
+fingerprint = "sha256:d202e800f3a6d7eec826506e5e005ccbbe0d48df54ccb414ea4c3d5348948487"
 belongs = ["project-config"]
 prerequisite = [
     "project-config",
@@ -724,7 +723,7 @@ prerequisite = [
 ]
 
 [entries.readme]
-fingerprint = "sha256:35d9fb09f916b9ceab7cc08881c5af091a43c30ea1c164f18e6227739dd19657"
+fingerprint = "sha256:81874f81ed9de601896138db50f8638931ccc74efb5717121c7552455e3fcd4c"
 belongs = ["narrative"]
 prerequisite = [
     "introduction",
@@ -750,8 +749,8 @@ belongs = ["form"]
 prerequisite = ["form"]
 
 [entries.repository-editing-discipline]
-fingerprint = "sha256:961fe175ad65d1e953be5941d0477b342a1701f8970040dc895efb9f30a4dcfc"
-artifact_fingerprint = "sha256:ef4a97fa0bb745a6ae8a797758d12f4fc8db193e0097f20bca744f79b33c321b"
+fingerprint = "sha256:ad72779f7903e8c6a7a3be119ee1cff8df1743a8a7afb585f985906b77456001"
+artifact_fingerprint = "sha256:503842083befa99573d7e0d1e45e1e40bb8d8a8bf36ad8d9b1d244242c0e2662"
 belongs = ["agent-skills"]
 prerequisite = [
     "agent-skills",
@@ -766,7 +765,7 @@ prerequisite = [
 refines = ["methodology"]
 
 [entries.repository-verification]
-fingerprint = "sha256:294814f8bc87ed5a2e0f6e25a40b46a3ab7f09f5a4b1005e8831e12612bae32c"
+fingerprint = "sha256:0188837fc1cb2b83d5c4ff02e8d25b163de6a0b30bda2d925d43c9738ab8dead"
 belongs = ["lake-review"]
 prerequisite = ["lake-review"]
 refines = ["project-self-application"]
@@ -778,7 +777,7 @@ prerequisite = ["lake"]
 refines = ["lake"]
 
 [entries.ripple]
-fingerprint = "sha256:139f6244801de4e852553503ecffb2ff1ec9ee64df38172a37c5aef0fd314636"
+fingerprint = "sha256:8837a5150a7b77af0aaca62a850610205f02236253e6e6c1b6550809d2d169e0"
 belongs = ["tide"]
 prerequisite = ["anchor"]
 
@@ -842,7 +841,7 @@ prerequisite = [
 ]
 
 [entries.structural-edge-policy]
-fingerprint = "sha256:bd70eb76ff48e0c1bdcb96be2e5df1a2271d23f64883fb56f827e4a9ffdbb492"
+fingerprint = "sha256:da946d8bcb6e3037eaaa4e7d982945c941163347004cbffda6cb3873327bc0a3"
 belongs = ["generated-navigation"]
 prerequisite = [
     "structural",
@@ -856,7 +855,7 @@ prerequisite = ["concept-driven-development"]
 refines = ["concept-driven-development"]
 
 [entries.tide]
-fingerprint = "sha256:dd1299b9229a78bf518a7d6e858ccbae3a0a8c599bed0588dd372dfa27b4cc76"
+fingerprint = "sha256:166fe16d8662951a22b68d76c7692466d19fd2e58f026b0490011b2b85aba996"
 belongs = [
     "lake-review",
     "anchor",
@@ -869,33 +868,13 @@ prerequisite = [
 refines = ["versioning"]
 
 [entries.tide-commands]
-fingerprint = "sha256:06c5c7f2f3044875263185210de3c4d78fc1fe3387e5b5ced2e2d19287ebec76"
+fingerprint = "sha256:a1a572f2571750d28f4679ecc8f63177fbbbe10f0eedff30d5880ddaaabfec1a"
 belongs = ["tide"]
 prerequisite = ["project-config"]
 refines = ["command-families"]
 
-[entries.tide-resolution]
-fingerprint = "sha256:fc767ca281938a8d5654cefbc129f2a6177c7ec22e6a38faf1efd608f36e4d11"
-belongs = ["tide"]
-prerequisite = [
-    "tide",
-    "ripple",
-]
-
-[entries.tide-review-file]
-fingerprint = "sha256:229aed26b5d10b198e9243a6d3f598be33250e09ef63fa650834c6e617fbfb8b"
-belongs = [
-    "tide",
-    "control-files",
-]
-prerequisite = [
-    "tide-resolution",
-    "anchor-file",
-    "control-files",
-]
-
 [entries.tide-workitem]
-fingerprint = "sha256:a368710b27b6e7990e34c7b757cc7c48415dfc6618a64a2806bba0957a64c563"
+fingerprint = "sha256:5418da4d52f04c58cdaeb692620dc56a9789ba0c31ac4f5c7d1c29b2f73f1de9"
 belongs = ["tide"]
 prerequisite = ["tide"]
 
@@ -930,7 +909,7 @@ prerequisite = [
 refines = ["command-families"]
 
 [entries.upstream-file]
-fingerprint = "sha256:301780e203741c8e700c57a5bde4614dcd8cecafb5635183f19456b02318fff6"
+fingerprint = "sha256:f6f556ddba8a4aca94b4ae777be88bfba722f916f56ae1af38fb072ce9c7e7c2"
 belongs = [
     "control-files",
     "upstream-lake",
@@ -957,7 +936,7 @@ prerequisite = ["project-config"]
 refines = ["command-families"]
 
 [entries.versioning]
-fingerprint = "sha256:70b85819c3afb024156ea1a0b5cc7d662118bc735291c4d31b46b25735def290"
+fingerprint = "sha256:ce36d004dfe9d2c7013ad03660055bae3c4583e2ea8d774fc936723c7a9493f4"
 belongs = [
     "lake-review",
     "anchor",

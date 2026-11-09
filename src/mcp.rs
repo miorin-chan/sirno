@@ -31,11 +31,10 @@ use crate::surface::{
     EntryPathsRequest, EntryReadContent, EntryReadRequest, LakeInitRequest, PathSelection,
     QueryColumn, QueryColumnSelection, QueryColumns, QueryRequest, RgRequest, SkillResourceContext,
     StatusRequest, StructuralFieldState, StructuralFilter, StructuralStateFilter, SurfaceContext,
-    TideResolveRequest, TideSelectionRequest, TideStatusMode, UpstreamAddRequest,
-    UpstreamCrystallizeRequest,
+    TideStatusMode, UpstreamAddRequest, UpstreamCrystallizeRequest,
 };
 use crate::surface::{CommandError, format_command_error};
-use crate::{EntryAddress, EntryAtom, StructuralEdgeDirection, TideWorkitem, UpstreamSettings};
+use crate::{EntryAddress, EntryAtom, UpstreamSettings};
 
 const SKILL_RESOURCE_MIME_TYPE: &str = "text/markdown";
 const SKILL_PROJECT_CONTEXT_TOKEN: &str = "{{SIRNO_ACTIVE_PROJECT_METADATA}}";
@@ -416,28 +415,10 @@ impl SirnoMcpServer {
     // sirno:witness:anchor-commands:end
 
     // sirno:witness:tide-commands:begin
-    /// Show tide review status.
+    /// Report entries worth reviewing for the current lake ripples.
     #[tool(name = "sirno_tide_status")]
     fn tide_status(&self, Parameters(params): Parameters<TideStatusParams>) -> McpToolResult {
         result(self.context.tide_status(params.show))
-    }
-
-    /// Resolve tide workitems.
-    #[tool(name = "sirno_tide_resolve")]
-    fn tide_resolve(&self, Parameters(params): Parameters<TideResolveParams>) -> McpToolResult {
-        result(self.context.tide_resolve(params.into_request()?))
-    }
-
-    /// Remove resolved marks from tide workitems.
-    #[tool(name = "sirno_tide_unresolve")]
-    fn tide_unresolve(&self, Parameters(params): Parameters<TideSelectionParams>) -> McpToolResult {
-        result(self.context.tide_unresolve(params.into_request()?))
-    }
-
-    /// Clear all tide resolutions from the Tide file.
-    #[tool(name = "sirno_tide_reset")]
-    fn tide_reset(&self) -> McpToolResult {
-        result(self.context.tide_reset())
     }
     // sirno:witness:tide-commands:end
 }
@@ -746,77 +727,9 @@ struct UpstreamDomainsParams {
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 struct TideStatusParams {
-    /// Select review entries, full open workitems, or all workitems.
+    /// Select review entries or full workitems.
     #[serde(default)]
     show: TideStatusMode,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
-struct TideSelectionParams {
-    #[serde(default)]
-    neighbors: Vec<EntryAddress>,
-    #[serde(default)]
-    workitems: Vec<McpTideWorkitem>,
-}
-
-impl TideSelectionParams {
-    fn into_request(self) -> Result<TideSelectionRequest, String> {
-        Ok(TideSelectionRequest {
-            neighbors: self.neighbors,
-            workitems: self
-                .workitems
-                .into_iter()
-                .map(TideWorkitem::try_from)
-                .collect::<Result<Vec<_>, _>>()?,
-        })
-    }
-}
-
-#[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
-struct TideResolveParams {
-    #[serde(default)]
-    infer: bool,
-    #[serde(default)]
-    neighbors: Vec<EntryAddress>,
-    #[serde(default)]
-    workitems: Vec<McpTideWorkitem>,
-}
-
-impl TideResolveParams {
-    fn into_request(self) -> Result<TideResolveRequest, String> {
-        Ok(TideResolveRequest {
-            infer: self.infer,
-            neighbors: self.neighbors,
-            workitems: self
-                .workitems
-                .into_iter()
-                .map(TideWorkitem::try_from)
-                .collect::<Result<Vec<_>, _>>()?,
-        })
-    }
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-struct McpTideWorkitem {
-    ripple: EntryAddress,
-    field: String,
-    direction: String,
-    neighbor: EntryAddress,
-}
-
-impl TryFrom<McpTideWorkitem> for TideWorkitem {
-    type Error = String;
-
-    fn try_from(value: McpTideWorkitem) -> Result<Self, Self::Error> {
-        TideWorkitem::new(
-            value.ripple,
-            value.field,
-            StructuralEdgeDirection::from_str(&value.direction)
-                .map_err(|error| error.to_string())?,
-            value.neighbor,
-        )
-        .map_err(|error| error.to_string())
-    }
 }
 
 #[cfg(test)]
@@ -857,10 +770,7 @@ mod tests {
         "sirno_mist_render_delete",
         "sirno_mist_status",
         "sirno_status",
-        "sirno_tide_reset",
-        "sirno_tide_resolve",
         "sirno_tide_status",
-        "sirno_tide_unresolve",
         "sirno_upstream_add",
         "sirno_upstream_crystallize",
         "sirno_upstream_remove",
@@ -1302,15 +1212,13 @@ Body.
         let full = server
             .tide_status(Parameters(TideStatusParams { show: TideStatusMode::Full }))
             .unwrap();
-        let all =
-            server.tide_status(Parameters(TideStatusParams { show: TideStatusMode::All })).unwrap();
 
-        assert_eq!(structured(&summary)["ok"], false);
+        assert_eq!(structured(&summary)["ok"], true);
         assert_eq!(structured(&summary)["review_entries"], json!(["beta"]));
         assert!(structured(&summary).get("statuses").is_none());
         assert_eq!(structured(&full)["review_entries"], json!(["beta"]));
         assert_eq!(structured(&full)["statuses"][0]["workitem"]["neighbor"], "beta");
-        assert_eq!(structured(&all)["statuses"][0]["workitem"]["neighbor"], "beta");
+        assert_eq!(structured(&full)["statuses"][0]["sources"], json!(["lake"]));
     }
 
     #[test]

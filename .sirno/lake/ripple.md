@@ -38,14 +38,6 @@ A *mist ripple* is an edit made in a *misty lake* before intake.
 It becomes a reservoir ripple after intake changes the canonical reservoir.
 Anchor reviews reservoir ripples against the accepted baseline.
 
-A *ripple fingerprint* is a `sha256:` hash of one *ripple* delta.
-Sirno labels the Anchor side and the waterline side,
-uses each side's canonical entry fingerprint when present,
-treats an absent side as a fixed placeholder,
-and hashes the joined text.
-The fingerprint identifies what changed, not the moment of change.
-It scopes Tide review resolutions to the exact delta a reviewer saw.
-
 A *ripple* produces a wave of *tide workitems* through relation-defined Tide policies.
 The wave is the local review surface around a single changed *entry*.
-The *tide* is the active worklist created from all current ripples.
+The *tide* is the review report created from all current ripples.

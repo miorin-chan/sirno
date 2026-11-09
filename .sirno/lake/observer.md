@@ -11,7 +11,6 @@ prerequisite:
   - ripple
   - tide
   - tide-workitem
-  - tide-resolution
   - structural-check
   - structural-edge-policy
   - meta-type
@@ -49,8 +48,7 @@ A state finding has no change to tie an acknowledgment to, so only an edit clear
 | Retire | The *entry* has no reason to exist. | Warning | Error | Deletion, or the reason returns. |
 
 A notice asks whether a claim still holds, which takes a reviewer's judgment.
-A notice whose subject also changed in the same edit may be inferred as reviewed,
-as `sirno resolve --infer` does today.
+A notice whose subject also changed in the same edit may be inferred as reviewed.
 Update and retire findings are facts Sirno can observe, so only an edit clears them.
 No outcome depends on a deadline or a renewal.
 
@@ -106,9 +104,9 @@ Tide splits along the core boundary:
 | Anchor baseline | Core, widened to every observed subject. |
 | *Ripple* detection and fingerprints | Core, widened from *entries* to *witness* regions. |
 | Propagation along relation edges | The structural observer, configured by `meta.ripple` on relation entries. |
-| *Tide resolutions* and inference | Core review record, shared by every observer. |
-| The clear-Tide gate on Anchor update | Core gate, shared by every finding. |
-| `sirno tide` commands, TUI, and MCP tools | A review surface over all findings. |
+| Notice acknowledgment and inference | A new core review record, shared by every observer. |
+| Anchor update acceptance | Core gate, shared by every finding. |
+| `sirno tide status` and its MCP tool | A review surface over all findings. |
 
 The *tide workitem* tuple `(ripple, field, direction, neighbor)` shows the seam.
 `field` and `direction` are settings of the structural observer.
@@ -194,7 +192,7 @@ Naming:
 ## Self-Application
 
 This *entry* is transitional.
-It amends `anchor-file`, `ripple`, `tide`, `tide-workitem`, `tide-resolution`,
+It amends `anchor-file`, `ripple`, `tide`, `tide-workitem`,
 `structural-check`, `structural-edge-policy`, and `meta-type`.
 It lists them as prerequisites,
 so a change to any of them gives this *entry* a Tide notice today.

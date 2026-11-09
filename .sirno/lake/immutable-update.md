@@ -44,7 +44,7 @@ When the desired behavior has a simpler structure than the current implementatio
 prefer replacing the local structure over adding compatibility logic around it.
 Keep transitional layers only when the task names them as a requirement.
 
-The previous state remains available through git, Anchor, Tide, witnesses, and review history.
+The previous state remains available through Git history and the accepted Anchor baseline.
 Its job is to make the next state accountable.
 The current codebase and *lake* should read as the best present design,
 not as a sediment of every path taken to reach it.

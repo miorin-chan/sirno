@@ -18,6 +18,6 @@ The checks cover Rust formatting, tests, and strict Clippy.
 Lake validation renders the default mist and requires clean review status against the committed Anchor.
 CI preserves this checkout's accepted baseline and review state.
 A final tracked-file comparison detects maintenance that changed repository material.
-Reviewers resolve Tide and accept Anchor before committing the revision.
+Reviewers read the Tide report and accept Anchor before committing the revision.
 
 The workflow's witness block records the executable checks for this policy.

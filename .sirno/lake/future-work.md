@@ -25,9 +25,6 @@ Reserved areas are:
 
 - `locked` should define how *entries*, metadata fields, or generated regions resist accidental edits.
   It needs a clear ownership model before it becomes part of the schema.
-- Review receipt archival should define which accepted review records are kept,
-  which records can be named,
-  and how review interfaces expose them.
 - Lake dependency management should refine *entry domain* resolution,
   symlink materialization,
   and upstream version selection without making entry names carry all dependency policy.
