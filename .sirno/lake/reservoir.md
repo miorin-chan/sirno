@@ -17,7 +17,7 @@ It refines the Sirno Lake by choosing the tracked directory that stores authored
 
 The default reservoir path is `.sirno/lake` next to `Sirno.toml`.
 It holds the tracked Markdown *entries* and lake-owned *entry artifacts*
-that Anchor, Tide, query, upstream crystallization, and Git treat as canonical.
+that Tide, query, upstream crystallization, and Git treat as canonical.
 
 The reservoir is quiet storage.
 It is not the default place for humans or agents to browse, edit, or receive rendered navigation.
@@ -26,7 +26,7 @@ Those working surfaces are *misty lakes* produced by a *mist*.
 The reservoir keeps design authority separate from local projection shape.
 Git versions the reservoir and Sirno control files.
 A *misty lake* may be untracked workspace material,
-but intake must write accepted mist ripples back into the reservoir before Anchor accepts them.
+but intake must write accepted mist ripples back into the reservoir before a commit accepts them.
 
 The reservoir stores authored entry content.
 Rendered output belongs in *misty lakes*.

@@ -188,9 +188,6 @@ pub enum CommandError {
     /// Generated-footer masking cannot compose with another ripgrep preprocessor.
     #[error("generated-footer filtering cannot be combined with `rg --pre`")]
     RgPreprocessorConflict,
-    /// Anchor update requires editable mist projections to be clean.
-    #[error("anchor update blocked by mist state: {0}")]
-    AnchorUpdateMist(String),
     /// Mist intake requires a fresh editable projection.
     #[error("mist intake blocked: {0}")]
     MistIntakeBlocked(String),
@@ -251,7 +248,7 @@ pub enum CommandError {
     /// Mist-backed command failed.
     #[error(transparent)]
     Mist(#[from] MistError),
-    /// Anchor-backed command failed.
+    /// Anchor resolution or reading failed.
     #[error(transparent)]
     Anchor(#[from] AnchorError),
     /// Upstream-file-backed command failed.
@@ -351,10 +348,6 @@ impl CommandError {
             | Self::RgPreprocessorConflict => {
                 Some("Use `--with-generated-footer` instead of `rg --pre`.".to_owned())
             }
-            | Self::AnchorUpdateMist(_) => Some(
-                "Re-render the editable mist projection with `sirno mist render`, then retry."
-                    .to_owned(),
-            ),
             | Self::MistIntakeBlocked(_) => Some(
                 "Re-render the editable mist projection with `sirno mist render`, then retry intake."
                     .to_owned(),
@@ -362,6 +355,7 @@ impl CommandError {
             | Self::RunGit(_) => Some("Ensure `git` is installed and on PATH.".to_owned()),
             | Self::RunRg(_) => Some("Ensure ripgrep (`rg`) is installed and on PATH.".to_owned()),
             | Self::Config(error) => error.help(),
+            | Self::Anchor(error) => error.help(),
             | Self::EntryParse(error) => error.help().map(str::to_owned),
             | _ => None,
         }

@@ -18,9 +18,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tracing::trace;
 
-use crate::anchor::SIRNO_CONTROL_DIR_NAME;
 use crate::artifact::{ARTIFACT_DIRECTORY_NAME, EntryArtifact, EntryArtifactPath};
 use crate::check::CheckMode;
+use crate::config::SIRNO_CONTROL_DIR_NAME;
 use crate::config::{SirnoConfig, UpstreamRef, UpstreamSettings};
 use crate::entry::{Entry, RawEntry};
 use crate::identifier::{EntryAddress, EntryAtom};

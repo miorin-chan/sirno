@@ -107,7 +107,7 @@ sirno --version
 sirno status --mode review
 ```
 
-`sirno status --mode review` should report the project, lake, Anchor, Tide, and mist state.
+`sirno status --mode review` should report the project, lake, and mist state.
 After the agent reloads, the Sirno MCP tools and `sirno://skills/*` resources should be reachable.
 
 ## Reverting

@@ -19,7 +19,7 @@ and Sirno is also the tool used to organize the description.
 The *lake* makes Sirno's design addressable in small *entries*.
 A materialized introduction *entry* gives the *lake* a first narrative route.
 A materialized methodology *entry* gives the *lake* a working guide.
-Anchor records the accepted baseline for review.
+Tide reports the review neighborhood of each change since Anchor.
 Repository artifacts can witness *entries* through `mosaika`.
 
 This self-application exercises the design under its own constraints.

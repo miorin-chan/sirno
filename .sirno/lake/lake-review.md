@@ -13,11 +13,11 @@ prerequisite:
 
 Lake review is the review neighborhood for treating a reservoir waterline as coherent.
 
-It gathers the entries that decide whether the lake is ready to accept as a baseline:
+It gathers the entries that decide whether the lake is ready to commit:
 `structural-check` validates entry shape and structural references,
-`anchor` records the accepted baseline,
-`tide` lists the entries near each ripple against that baseline,
-and `versioning` explains how Git and Anchor move together.
+`anchor` names the Git revision a review compares against,
+`tide` lists the entries near each ripple since that revision,
+and `versioning` explains how Git versions the lake.
 
 The review neighborhood owns the route through checks and baselines.
 It does not replace the local contracts of Anchor, Tide, or structural validation.

@@ -33,7 +33,7 @@ Every current subsystem becomes an instance or a composition of these six.
 |---|---|---|
 | Entry | The only stored unit of knowledge. | *Entries* and *entry artifacts*. |
 | Link | The only stored structure, authored from either *form*. | *Structural* fields, `category`, *witness* blocks. |
-| Baseline | A named fingerprint snapshot to compare against. | Anchor, upstream pins, *misty lake* manifests. |
+| Baseline | A named state to compare against. | Anchor revisions, upstream pins, *misty lake* manifests. |
 | Selector | One query language over links and baselines. | *Query*, *mist* selection, Tide propagation, grounding. |
 | Rule | A selector bound to a boundary. | *Tide*, *structural checks*, *observers*. |
 | Projection | A selector bound to a layout and an owner. | *Mist*, *generated footers*, *crystallization*. |
@@ -61,7 +61,6 @@ target-missing  link-target(missing)                   block: review
 implemented     category(implemented) - witnessed      block: review
 ungrounded      all - reach(roots, grounding-edges)    block: review
 stale-output    owned(projection) - fresh              block: review
-unaccepted      changed(anchor)                        block: publish
 ```
 
 The syntax is a sketch.
@@ -76,9 +75,8 @@ They are ordered from local work to shared state:
 | Boundary | Meaning |
 |---|---|
 | `edit` | Working state in the waterline. |
-| `review` | The *lake* is coherent enough to accept. |
-| `accept` | Anchor moves to the waterline. |
-| `publish` | The accepted state is shared, as in CI. |
+| `review` | The *lake* is coherent enough to commit. |
+| `publish` | The committed state is shared, as in CI. |
 
 A rule names the first boundary where it blocks.
 Before that boundary, its findings are warnings.
@@ -89,9 +87,8 @@ Two laws keep the system free of review bookkeeping:
 
 1. A finding clears only through an edit or a baseline move.
    Sirno stores no acknowledgments or waivers.
-2. A rule whose selector reads a baseline blocks only after the boundary that moves that baseline.
-   Otherwise acceptance would deadlock.
-   Tide reads Anchor and never blocks; `unaccepted` blocks at `publish`.
+2. A rule whose selector reads a baseline never blocks before that baseline can move.
+   Anchor moves only through Git, so Tide reads Anchor and never blocks.
 
 ## Projections
 
@@ -111,7 +108,6 @@ That rule replaces separate freshness checks for footers, glaciers, and installe
 | *Structural checks*, *witness integrity* | Built-in rule *entries*. |
 | *Observer*, `meta.check`, grounding in *entry retirement* | Declared or built-in rules. |
 | Edit and review check modes | Boundaries. |
-| Anchor ripples as status blockers | The `unaccepted` rule. |
 | Mist `[select]` and `[render.structural]` | Selectors in projection settings. |
 | Footer freshness, glacier ownership, skill staleness | The projection freshness rule. |
 
@@ -163,8 +159,8 @@ The options are candidates, not a ranking.
   - Land *observer* first as a step toward rules.
   - Build rules directly and retire *observer*.
 - Are boundaries fixed or project-defined?
-  - Fixed: `edit`, `review`, `accept`, and `publish`.
-  - Project-defined, with those four as defaults.
+  - Fixed: `edit`, `review`, and `publish`.
+  - Project-defined, with those three as defaults.
 - Do projection settings become *entries*?
   - Yes, so projections are reviewable *lake* design.
   - No, so projections stay workspace configuration.

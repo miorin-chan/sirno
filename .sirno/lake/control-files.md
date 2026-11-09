@@ -28,7 +28,6 @@ The file-specific entries own schema, lifecycle, write path, and subsystem meani
 
 | File | Owner | Role |
 |---|---|---|
-| `.sirno/anchor.toml` | `anchor-file` | Accepted lake baseline. |
 | `.sirno/meta.toml` | `meta-registry` | Generated meta registry lockfile. |
 | `.sirno/upstream.toml` | `upstream-file` | Generated upstream dependency pins. |
 
@@ -39,7 +38,6 @@ so merges, rebases, cherry-picks, and conflict resolution may touch them.
 Sirno should install merge drivers for the target files:
 
 ```gitattributes
-.sirno/anchor.toml merge=sirno-anchor
 .sirno/meta.toml merge=sirno-meta
 .sirno/upstream.toml merge=sirno-upstream
 ```

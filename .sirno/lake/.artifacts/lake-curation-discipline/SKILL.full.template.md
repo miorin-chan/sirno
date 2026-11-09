@@ -39,8 +39,8 @@ Call `sirno_cwd` again before switching projects in the same server process.
    Read repository instructions and `Sirno.toml`.
    If `Sirno.toml` is missing, report that the repository is not Sirno-managed
    and prompt the user to start with `sirno init`.
-   Call `sirno_status` to surface the lake path, blockers,
-   and the Tide report summary.
+   Call `sirno_status` to surface the lake path and blockers,
+   and `sirno_tide_status` to see the review neighborhood of pending changes.
    Run `sirno_entry_query` to enumerate the lake.
    Read the narrative routes first: introduction, methodology, the README entry,
    and any other entries that the project presents as narrative routes.

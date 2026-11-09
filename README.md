@@ -10,7 +10,7 @@ inspect its implementation, and review related entries when it changes.
 - A *lake* holds the project's design entries and structural links.
 - A *witness* identifies code, tests, configuration, or assets that support an entry's claim.
 - *Tide* lists related entries to review after a design change.
-- *Anchor* records the accepted design baseline.
+- *Anchor* is the Git revision Tide compares the lake against.
 
 The entry states the claim. The witness locates evidence. People judge whether the evidence supports the claim.
 <!-- sirno:witness:readme:end -->
@@ -33,7 +33,7 @@ cargo install sirno
 ```
 
 The example below creates a small project, witnesses its greeting implementation,
-and completes a design change through review and baseline acceptance.
+and completes a design change through review and a commit.
 Run the steps in order in a new directory.
 
 ### 1. Create the design
@@ -41,6 +41,7 @@ Run the steps in order in a new directory.
 ```sh
 mkdir sirno-demo
 cd sirno-demo
+git init
 sirno init --all
 mkdir src
 printf '\n[repo]\nmembers = ["src"]\n' >> Sirno.toml
@@ -51,6 +52,7 @@ sirno entry new greeting \
 printf '\nThe command prints a greeting to standard output.\n' >> .sirno/lake/greeting.md
 ```
 
+`git init` gives Tide a history to compare against.
 Initialization creates `Sirno.toml`, six seed entries in `.sirno/lake/`, and agent skill wrappers.
 The `[repo]` section selects source files for witness lookup.
 
@@ -80,7 +82,7 @@ printf '\nRun `node src/greeting.js` to print the greeting.\n' >> .sirno/lake/us
 `usage` now depends on `greeting`.
 The lake contains nine entries: the six seeds and the three just created.
 
-### 2. Witness the implementation and accept a baseline
+### 2. Witness the implementation and commit the design
 
 Write a JavaScript source file with a witness block, then inspect it:
 
@@ -91,16 +93,13 @@ printf '%s\n' \
   '// sirno:witness:greeting:end' > src/greeting.js
 sirno entry witness greeting --full
 sirno mist render
-sirno anchor update
+git add Sirno.toml .sirno src
+git commit -m "Add the greeting design"
 ```
 
 Witness output shows the marked region in `src/greeting.js`.
-Rendering creates the browsable `sirno-lake/` projection.
-The first Anchor update accepts the initial design and reports:
-
-```text
-anchored 9 entries in .sirno/anchor.toml
-```
+Rendering creates the browsable `sirno-lake/` projection, which stays out of Git.
+The commit records the initial design.
 
 ### 3. Change the design and read the review report
 
@@ -115,8 +114,9 @@ printf '%s\n' \
 sirno tide status
 ```
 
-Tide lists `usage` with reason `greeting`.
-The report names entries worth reading; it does not block acceptance.
+Tide compares the lake against Anchor, here the last commit,
+and lists `usage` with reason `greeting`.
+The report names entries worth reading; it does not block a commit.
 Read the dependent entry and inspect the updated evidence:
 
 ```sh
@@ -132,18 +132,19 @@ The dependent entry needs no change.
 
 ```sh
 sirno mist render
-sirno anchor update
 sirno status --mode review
+git add Sirno.toml .sirno src
+git commit -m "Include the project name in the greeting"
 ```
 
-The final command reports:
+The status command reports:
 
 ```text
 status clean: 9 entries in .sirno/lake
 ```
 
-Anchor accepts the current design,
-and the next Tide report starts from that baseline.
+The commit accepts the change,
+and the next Tide report starts from it.
 <!-- sirno:witness:readme:end -->
 
 <!-- sirno:witness:readme:begin -->
@@ -159,9 +160,10 @@ Intake also refreshes the projection.
 Choose one editing surface for a change and keep Sirno-owned footer regions intact.
 
 `sirno status --mode edit` checks work in progress; `--mode review` applies the review boundary.
-Status reports pending review and projection work as well as structural errors,
+Status reports pending projection work as well as structural errors,
 and suggests the next command when work remains.
-Use `sirno status --show normal` for separate lake, Tide, Anchor, and mist details.
+Use `sirno status --show normal` for separate lake and mist details,
+and `sirno tide status` for the entries to review since Anchor.
 Use `sirno --help` for the generated command inventory,
 and `sirno COMMAND --help` for a command's flags and subcommands.
 <!-- sirno:witness:readme:end -->
@@ -228,7 +230,7 @@ then [.sirno/lake/methodology.md](.sirno/lake/methodology.md) for its working me
 
 Sirno provides a Rust library, CLI, and MCP tools.
 Its implemented core covers Markdown entry storage, querying, structural checks,
-witness lookup through `mosaika`, editable mist projections, Anchor baselines, and Tide review reports.
+witness lookup through `mosaika`, editable mist projections, and Tide review reports against Git revisions.
 The lake contains the detailed contracts for those operations and the broader command surface.
 Future interfaces may add a lightweight GUI or Obsidian integration.
 <!-- sirno:witness:readme:end -->

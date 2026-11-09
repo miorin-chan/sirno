@@ -11,16 +11,17 @@ prerequisite:
 ---
 
 A *ripple* is the named delta between Anchor and the waterline.
-Anchor is the accepted baseline.
+Anchor is the Git revision a review compares against.
 The waterline is the current lake.
-Sirno reads the waterline from the configured lake path
+Sirno reads both states from the configured lake path
 and strips generated footer regions before comparison.
 
 A *ripple* exists when an *entry* differs between those two states.
-The difference may be a changed name, description, prose body, or structural link.
+The difference may be a changed name, description, prose body, structural link,
+or *entry artifact*.
 Added and deleted *entries* are ripples too.
-Generated footer regions are ignored,
-because Anchor stores canonical fingerprints over metadata and prose rather than rendered navigation.
+Sirno compares canonical entry fingerprints over metadata and prose,
+so formatting that canonical rendering removes is not a ripple.
 
 The term fits the *lake* model.
 A *lake* is the readable body of project knowledge.
@@ -36,7 +37,7 @@ Use *drift* only for unwanted or degraded divergence.
 
 A *mist ripple* is an edit made in a *misty lake* before intake.
 It becomes a reservoir ripple after intake changes the canonical reservoir.
-Anchor reviews reservoir ripples against the accepted baseline.
+Tide reviews reservoir ripples only.
 
 A *ripple* produces a wave of *tide workitems* through relation-defined Tide policies.
 The wave is the local review surface around a single changed *entry*.

@@ -28,8 +28,6 @@ and records `commit` as the exact Git object crystallized into the glacier.
 Branch and tag upstreams stay pinned to that commit until explicit update.
 Commit-pinned upstreams already name their resolved commit.
 
-Anchor state belongs in `.sirno/anchor.toml`.
-
 Sirno writes the upstream file by rendering a complete TOML file to a sibling temporary path
 and renaming it into place.
 A failed write leaves the previous complete upstream file as the public state.

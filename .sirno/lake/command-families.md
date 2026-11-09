@@ -23,7 +23,6 @@ It does not own the behavior of any listed family.
 | `project-setup-commands` | Top-level project setup. |
 | `entry-commands` | Entry files, artifacts, query, search, and witnesses. |
 | `lake-commands` | Lake initialization and reservoir movement. |
-| `anchor-commands` | Accepted-baseline updates. |
 | `mist-commands` | Mist status, intake, render, and generated navigation cleanup. |
 | `upstream-commands` | Upstream declaration, crystallization, update, and status. |
 | `tide-commands` | Dependency review report. |

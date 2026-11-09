@@ -11,8 +11,6 @@ prerequisite:
   - cli-interface
   - mcp-interface
   - lake
-  - anchor
-  - tide
   - mist
 refines:
   - command-families
@@ -36,9 +34,10 @@ Status reports:
 - entry count;
 - structural link relation count;
 - selected-mode lake check;
-- active Tide summary;
-- Anchor baseline state;
 - default mist projection state.
+
+Status reads only the working tree.
+Tide is a separate report, `sirno tide status`, because it reads Git history.
 
 CLI status keeps structural policy collapsed.
 CLI and MCP status accept `show: summary | normal | full`.
@@ -48,25 +47,22 @@ MCP status accepts `mode: edit | review`.
 Omitting `mode` selects `review`.
 Summary status returns `ok`, project paths, entry and structural-field counts,
 blocker counts, and a short message.
-Normal status adds check policy, Tide summary, Anchor summary, and default mist status.
-Full status adds structural link policy, selected-mode check output, and Anchor ripples.
+Normal status adds check policy and default mist status.
+Full status adds structural link policy and selected-mode check output.
 
 A failed lake check carries its check output at every detail level,
 so a failing status can always explain itself.
 CLI status prints the check diagnostic block unless `--quiet` is set.
 Every human detail level prints the overall status message and compact blocker counts,
 including when `--quiet` suppresses check diagnostics.
-Tide is a report, not a blocker:
-normal status shows its workitem count,
-and blockers count only check errors, mist state, and Anchor ripples.
+Blockers count check errors and mist state.
 A blocked status also suggests the next step:
-inspect check diagnostics, inspect mist changes,
-or read the entries Tide lists and accept the lake with Anchor, in that order.
+inspect check diagnostics, then inspect mist changes.
 The suggestion guides the operator; status remains read-only.
 
 `project-status-commands` owns project status command spelling and behavior.
 `project-config` owns project configuration.
-`lake`, `anchor`, `tide`, and `mist` own the status domains being summarized.
+`lake` and `mist` own the status domains being summarized.
 
 The *repository witnesses* for this entry should show CLI and MCP status dispatch,
 the shared surface-context operation that assembles status data,

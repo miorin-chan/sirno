@@ -16,20 +16,20 @@ use thiserror::Error;
 use crate::surface::SurfaceContext;
 use crate::surface::context::{default_config_path, default_lake_path};
 use crate::surface::dto::{
-    AnchorOutputFormat, ArtifactAddRequest, ArtifactRemoveRequest, ArtifactRenameRequest,
-    EntryNewRequest, EntryPathsRequest, LakeInitRequest, PathRecord, PathSelection,
-    QueryColumnSelection, QueryColumns, QueryOutputFormat, QueryRequest, QueryResponse, QueryRun,
-    RgRequest, SkillWrapperResult, StatusMode, StatusOutputFormat, StatusRequest, StructuralFilter,
-    StructuralStateFilter, StructuralTarget, TideOutputFormat, TideStatusMode, UpstreamAddRequest,
-    UpstreamCrystallizeRequest,
+    ArtifactAddRequest, ArtifactRemoveRequest, ArtifactRenameRequest, EntryNewRequest,
+    EntryPathsRequest, LakeInitRequest, PathRecord, PathSelection, QueryColumnSelection,
+    QueryColumns, QueryOutputFormat, QueryRequest, QueryResponse, QueryRun, RgRequest,
+    SkillWrapperResult, StatusMode, StatusOutputFormat, StatusRequest, StructuralFilter,
+    StructuralStateFilter, StructuralTarget, TideOutputFormat, TideStatusMode, TideStatusResult,
+    UpstreamAddRequest, UpstreamCrystallizeRequest,
 };
 use crate::surface::error::CommandError;
 use crate::surface::output::{
     OutputStyle, format_human_table_semantic_with_width, format_muted_text, format_path_table,
     format_skill_wrapper_table_for_terminal, format_success_text, format_warning_text,
-    print_anchor_update_result, print_cli_error, print_config_comment_result,
-    print_entry_directory_report, print_json, print_mist_intake_result, print_mist_status_result,
-    print_query_column_options, print_query_results, print_render_result, print_status_result,
+    print_cli_error, print_config_comment_result, print_entry_directory_report, print_json,
+    print_mist_intake_result, print_mist_status_result, print_query_column_options,
+    print_query_results, print_render_result, print_status_result,
     print_upstream_crystallize_report, print_upstream_status_report, print_witness_records,
 };
 use crate::surface::rg::{
@@ -114,12 +114,6 @@ enum Command {
         /// Upstream command.
         #[command(subcommand)]
         command: UpstreamCommand,
-    },
-    /// Manage the accepted lake baseline.
-    Anchor {
-        /// Anchor command.
-        #[command(subcommand)]
-        command: AnchorCommand,
     },
     /// Report entries to review after lake edits.
     // sirno:witness:tide-commands:begin
@@ -615,22 +609,12 @@ enum TideCommand {
         /// Output format.
         #[arg(short = 'o', long, value_enum)]
         format: Option<TideOutputFormat>,
+        /// Compare against this revision instead of the default Anchor.
+        #[arg(long, value_name = "REV")]
+        since: Option<String>,
     },
 }
 // sirno:witness:tide:end
-
-// sirno:witness:anchor-commands:begin
-/// Supported Anchor commands.
-#[derive(Debug, Subcommand)]
-enum AnchorCommand {
-    /// Accept the current lake as the new anchor baseline.
-    Update {
-        /// Output format.
-        #[arg(short = 'o', long, value_enum)]
-        format: Option<AnchorOutputFormat>,
-    },
-}
-// sirno:witness:anchor-commands:end
 
 /// Human grouping for tide status output.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
@@ -815,7 +799,6 @@ impl Cli {
             | Command::Lake { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Mist { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Upstream { command } => command.run(&config_path, lake_path.as_deref()),
-            | Command::Anchor { command } => command.run(&config_path, lake_path.as_deref()),
             // sirno:witness:tide-commands:begin
             | Command::Tide { command } => command.run(&config_path, lake_path.as_deref()),
             // sirno:witness:tide-commands:end
@@ -1352,75 +1335,45 @@ fn entry_atom(raw: &str) -> Result<EntryAtom, CommandError> {
     Ok(EntryAtom::new(raw)?)
 }
 
-// sirno:witness:anchor-commands:begin
-impl AnchorCommand {
-    fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
-        let context = SurfaceContext::from_cli_paths(config_path, lake_path);
-        match self {
-            | Self::Update { format } => {
-                let result = context.anchor_update()?;
-                match format.unwrap_or_default() {
-                    | AnchorOutputFormat::Json => print_json(&result)?,
-                    | AnchorOutputFormat::Human => print_anchor_update_result(&result),
-                }
-                Ok(ExitCode::SUCCESS)
-            }
-        }
-    }
-}
-// sirno:witness:anchor-commands:end
-
 impl TideCommand {
     // sirno:witness:tide-commands:begin
     fn run(
         self, config_path: &std::path::Path, lake_path: Option<&Path>,
     ) -> Result<ExitCode, CommandError> {
         match self {
-            | TideCommand::Status { show, by, format } => {
-                let statuses =
-                    SurfaceContext::from_cli_paths(config_path, lake_path).tide_statuses()?;
-                let format = format.unwrap_or_default();
-                match show {
-                    | TideStatusMode::Full => print_tide_statuses(&statuses, by, format)?,
-                    | TideStatusMode::Review => print_tide_review_waves(&statuses, by, format)?,
+            | TideCommand::Status { show, by, format, since } => {
+                let report = SurfaceContext::from_cli_paths(config_path, lake_path)
+                    .tide_report(since.as_deref())?;
+                match format.unwrap_or_default() {
+                    | TideOutputFormat::Json => {
+                        print_json(&TideStatusResult::from_report(report, show))?;
+                    }
+                    | TideOutputFormat::Human => {
+                        anstream::println!("anchor: {}", report.anchor.describe());
+                        let statuses = report.tide.statuses();
+                        match show {
+                            | TideStatusMode::Full => anstream::print!(
+                                "{}",
+                                format_tide_statuses_grouped_with_style(
+                                    statuses,
+                                    by,
+                                    OutputStyle::Styled
+                                )
+                            ),
+                            | TideStatusMode::Review => {
+                                anstream::print!(
+                                    "{}",
+                                    format_tide_review_waves_grouped(statuses, by)
+                                );
+                            }
+                        }
+                    }
                 }
                 Ok(ExitCode::SUCCESS)
             }
         }
     }
     // sirno:witness:tide-commands:end
-}
-
-fn print_tide_statuses(
-    statuses: &[TideStatus], grouping: TideStatusGrouping, format: TideOutputFormat,
-) -> Result<(), CommandError> {
-    match format {
-        | TideOutputFormat::Json => {
-            print_json(statuses)?;
-        }
-        | TideOutputFormat::Human => {
-            anstream::print!(
-                "{}",
-                format_tide_statuses_grouped_with_style(statuses, grouping, OutputStyle::Styled)
-            );
-        }
-    }
-    Ok(())
-}
-
-fn print_tide_review_waves(
-    statuses: &[TideStatus], grouping: TideStatusGrouping, format: TideOutputFormat,
-) -> Result<(), CommandError> {
-    match format {
-        | TideOutputFormat::Json => {
-            let entries = tide_review_entries_from_statuses(statuses);
-            print_json(&entries)?;
-        }
-        | TideOutputFormat::Human => {
-            print!("{}", format_tide_review_waves_grouped(statuses, grouping));
-        }
-    }
-    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

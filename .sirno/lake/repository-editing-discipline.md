@@ -70,7 +70,7 @@ Do not create placeholder witnesses.
 When evidence supports a related but different claim, create the exact entry for that claim.
 
 Maintain project configuration as part of the same workflow.
-Prefer MCP tools for routine lake movement, project status, and Anchor updates.
+Prefer MCP tools for routine lake movement, project status, and Tide reports.
 When manual `Sirno.toml` edits are needed, preserve schema comments and path rules from
 `Sirno.toml` and the active project,
 then run deterministic config repair when available.

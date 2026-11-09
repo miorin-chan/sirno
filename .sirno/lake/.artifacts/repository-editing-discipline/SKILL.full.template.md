@@ -48,8 +48,8 @@ After switching projects, read it again after rebinding.
    Read repository instructions and `Sirno.toml`.
    If `Sirno.toml` is missing, report that the repository is not Sirno-managed
    and prompt the user to start with `sirno init`.
-   Call `sirno_status` to surface the lake path, blockers,
-   and the Tide report summary.
+   Call `sirno_status` to surface the lake path and blockers,
+   and `sirno_tide_status` to see the review neighborhood of pending changes.
    Query the active lake with `sirno_entry_query`,
    then read the few candidate entries that govern the request.
    Follow the active project's configured link relations.
@@ -83,9 +83,9 @@ After switching projects, read it again after rebinding.
    If evidence supports a related but different claim, create the exact entry for that claim.
 
 4. Keep configuration aligned.
-   Prefer MCP tools such as `sirno_lake_move`, `sirno_status`, `sirno_anchor_update`,
+   Prefer MCP tools such as `sirno_lake_move`, `sirno_status`, `sirno_tide_status`,
    and `sirno_entry_artifact_*`
-   for routine lake movement, project status, Anchor updates, and artifact moves.
+   for routine lake movement, project status, Tide reports, and artifact moves.
    Use manual `Sirno.toml` edits only for schema work or comment maintenance the MCP tools
    cannot express,
    then run deterministic config repair when available.

@@ -1,7 +1,7 @@
 ---
 name: sirno-finalizer
 description: >-
-  Finalize reviewed Sirno work: validate the lake, read the Tide report, update Anchor,
+  Finalize reviewed Sirno work: validate the lake, read the Tide report,
   stage scoped files, and commit by default.
 ---
 
@@ -12,13 +12,13 @@ description: >-
 Use this skill at a Sirno review boundary.
 It accepts the current waterline after the active change has been shaped by editing skills.
 It refreshes Sirno and Git state, reviews the larger design shape,
-validates the lake, reads the Tide report, updates Anchor, stages narrowly, and commits by default.
+validates the lake, reads the Tide report, stages narrowly, and commits by default.
 
 The finalizer is not a substitute for editing.
 If the change still needs source, lake, witness, artifact, or skill-synthesis work,
 return to the editor, actualizer, internalizer, curator, or synthesizer first.
-Skip the commit only when the user explicitly asks to validate only,
-update Anchor only, or leave the work staged.
+Skip the commit only when the user explicitly asks to validate only
+or leave the work staged.
 
 This full skill text is served as `sirno://skills/sirno-finalizer`.
 Apply it to the project currently bound through Sirno MCP.
@@ -46,7 +46,7 @@ Call `sirno_cwd` again before switching projects in the same server process.
 1. Scope the active change.
    Read repository instructions and `Sirno.toml`.
    If `Sirno.toml` is missing, report that the repository is not Sirno-managed.
-   Call `sirno_status` to see lake path, mist state, Tide report, and review checks.
+   Call `sirno_status` to see lake path, mist state, and review checks.
    Inspect `git status --short` before staging anything.
    Identify the files and entries that belong to the user's current request.
    Leave unrelated dirty work untouched.
@@ -73,39 +73,35 @@ Call `sirno_cwd` again before switching projects in the same server process.
 3. Validate the waterline.
    Run `sirno_mist_render` after reservoir metadata changes.
    Run `sirno_status` in edit mode and review mode.
-   Run `sirno_mist_status` and require a clean editable mist before accepting Anchor.
+   Run `sirno_mist_status` and require a clean editable mist before committing.
    Run `sirno_entry_witness` against entries whose evidence changed.
    Run the formatter, tests, and checks that fit the changed repository material.
    For Rust changes in the Sirno source repository, run `cargo fmt` and `cargo clippy`.
 
-4. Read the Tide report and update Anchor.
-   Call `sirno_tide_status` to list the entries near each ripple.
+4. Read the Tide report.
+   Call `sirno_tide_status` to list the entries near each ripple since Anchor,
+   the merge-base with the default branch by default.
    Read the listed entries whose claims the reviewed change could make stale,
    and return to an editing skill when one no longer holds.
    The report is a reading list, not a checklist:
    skip neighbors whose claims the change cannot affect.
    If the report points at unrelated user work or unclear design impact,
-   stop and report it instead of accepting.
-   Call `sirno_anchor_update` only after review checks pass and mist status is clean.
-   Then call `sirno_status` and confirm the anchor is current.
-   If Anchor refuses the update, inspect the reported blocker and return to the relevant step.
+   stop and report it instead of committing.
 
 5. Stage, commit, and confirm.
    Stage only files that belong to the accepted current change:
    changed lake entries, entry artifacts, repository material, generated skill wrappers,
-   MCP resource constants, directly related configuration, and `.sirno/anchor.toml`.
+   MCP resource constants, and directly related configuration.
    Do not stage misty-lake projection files unless they are intentional repository material.
    Re-check `git status --short` after staging.
    Treat finalization as an acceptance and commit boundary.
-   Create a commit after validation, Tide review, Anchor update, and scoped staging succeed.
-   Skip the commit only when the user explicitly asks to validate only,
-   update Anchor only, or leave the work staged.
+   Create a commit after validation, Tide review, and scoped staging succeed.
+   Skip the commit only when the user explicitly asks to validate only
+   or leave the work staged.
    Use the repository commit-message convention.
    Prefer one logical commit for the accepted change.
    If the finalization discovered unrelated changes, leave them unstaged and report them.
-   After the commit, confirm a clean worktree,
-   current Anchor,
-   and clean mist status.
+   After the commit, confirm a clean worktree and clean mist status.
    Report the commit hash and the validations that passed.
 
 ## Failure Paths
@@ -114,13 +110,13 @@ If `Sirno.toml` is missing,
 report that the repository is not Sirno-managed and do not continue.
 
 If mist status is dirty,
-render, intake, or report the exact projection blocker before updating Anchor.
+render, intake, or report the exact projection blocker before committing.
 
 If a listed neighbor no longer holds and its fix is outside the current request,
-leave Anchor unchanged and report the entry.
+leave the change uncommitted and report the entry.
 
 If tests or checks fail,
-do not update Anchor or commit until the failure is fixed or the user explicitly accepts the risk.
+do not commit until the failure is fixed or the user explicitly accepts the risk.
 
 If commit creation fails,
 leave the staged state visible and report the command failure.

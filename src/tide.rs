@@ -1,6 +1,6 @@
 //! Dependency review reports for lake edits.
 //!
-//! Tide compares the current lake against the accepted anchor baseline.
+//! Tide compares the current lake against the lake at the Anchor revision.
 //! It derives review workitems from structural relation entries.
 //! Tide stores nothing: every report is derived on demand,
 //! and the reviewer decides which listed entries need attention.
@@ -11,8 +11,9 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::anchor::{AnchorEntry, AnchorError, entry_fingerprint};
+use crate::artifact::EntryArtifact;
 use crate::entry::Entry;
+use crate::fingerprint::{FingerprintError, artifact_tree_fingerprint, entry_fingerprint};
 use crate::identifier::EntryAddress;
 use crate::render::{GeneratedLinkBody, GeneratedLinkError};
 use crate::structural::{StructuralEdgeDirection, StructuralEdgeIndex, StructuralSettings};
@@ -23,7 +24,7 @@ use crate::structural::{StructuralEdgeDirection, StructuralEdgeIndex, Structural
 pub enum TideSource {
     /// The current lake.
     Lake,
-    /// The accepted anchor baseline.
+    /// The lake at the Anchor revision.
     Anchor,
 }
 
@@ -81,33 +82,54 @@ pub struct Tide {
     ripple_ids: BTreeSet<EntryAddress>,
 }
 
-/// Entry information needed to derive Tide without storing full baseline prose.
+/// Entry information Tide compares between two lake states.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TideEntrySnapshot {
     /// Entry address.
     pub id: EntryAddress,
     /// Canonical entry fingerprint.
     pub fingerprint: String,
+    /// Owner artifact-tree fingerprint when the entry owns artifacts.
+    pub artifact_fingerprint: Option<String>,
     /// Entry shape used for structural edge traversal.
     pub entry: Entry,
 }
 
 impl TideEntrySnapshot {
-    /// Build a snapshot from a parsed entry.
+    /// Build a snapshot from a parsed entry that owns no artifacts.
     pub fn from_entry(entry: &Entry) -> Result<Self, TideError> {
         let entry = normalized_entry(entry)?;
-        Ok(Self { id: entry.id.clone(), fingerprint: entry_fingerprint(&entry)?, entry })
+        Ok(Self {
+            id: entry.id.clone(),
+            fingerprint: entry_fingerprint(&entry)?,
+            artifact_fingerprint: None,
+            entry,
+        })
     }
 
-    /// Build a snapshot from one anchor entry record.
-    pub fn from_anchor_entry(id: EntryAddress, record: &AnchorEntry) -> Result<Self, TideError> {
-        let mut metadata =
-            crate::entry::seed_intrinsic_metadata(id.to_string(), "Anchor baseline entry.")?;
-        for (field, targets) in &record.structural {
-            metadata.set_structural_targets(field.clone(), targets.clone());
+    /// Build snapshots for every entry of one lake state, with its owned artifacts.
+    pub fn from_lake(
+        entries: &[Entry], artifacts: &[EntryArtifact],
+    ) -> Result<Vec<Self>, TideError> {
+        let mut artifacts_by_owner = BTreeMap::<&EntryAddress, Vec<&EntryArtifact>>::new();
+        for artifact in artifacts {
+            artifacts_by_owner.entry(&artifact.owner).or_default().push(artifact);
         }
-        let entry = Entry::new(id.clone(), metadata, "");
-        Ok(Self { id, fingerprint: record.fingerprint.clone(), entry })
+        entries
+            .iter()
+            .map(|entry| {
+                let mut snapshot = Self::from_entry(entry)?;
+                snapshot.artifact_fingerprint = artifacts_by_owner
+                    .get(&entry.id)
+                    .map(|artifacts| artifact_tree_fingerprint(artifacts.iter().copied()));
+                Ok(snapshot)
+            })
+            .collect()
+    }
+
+    /// Content that decides whether the entry rippled.
+    fn content(&self) -> (&str, Option<&str>) {
+        (&self.fingerprint, self.artifact_fingerprint.as_deref())
     }
 }
 
@@ -132,8 +154,8 @@ impl Tide {
 
         // sirno:witness:ripple:begin
         for id in anchor_by_id.keys().chain(water_by_id.keys()) {
-            if anchor_by_id.get(id).map(|snapshot| &snapshot.fingerprint)
-                != water_by_id.get(id).map(|snapshot| &snapshot.fingerprint)
+            if anchor_by_id.get(id).map(|snapshot| snapshot.content())
+                != water_by_id.get(id).map(|snapshot| snapshot.content())
             {
                 ripple_ids.insert((*id).clone());
             }
@@ -261,15 +283,12 @@ pub enum TideWorkitemError {
 /// Error raised while deriving tide state.
 #[derive(Debug, Error)]
 pub enum TideError {
-    /// Anchor canonicalization failed.
+    /// Canonical entry fingerprinting failed.
     #[error(transparent)]
-    Anchor(#[from] AnchorError),
+    Fingerprint(#[from] FingerprintError),
     /// Generated footer boundaries were malformed during normalization.
     #[error(transparent)]
     GeneratedLink(#[from] GeneratedLinkError),
-    /// Entry metadata construction failed during snapshot reconstruction.
-    #[error(transparent)]
-    EntryParse(#[from] crate::EntryParseError),
     /// Workitem construction failed.
     #[error(transparent)]
     Workitem(#[from] TideWorkitemError),
@@ -383,6 +402,27 @@ mod tests {
 
         assert_eq!(workitems, ["ripple,belongs,to,deleted-neighbor"]);
         assert!(tide.ripple_ids().contains(&id("deleted-neighbor")));
+    }
+
+    #[test]
+    fn artifact_change_makes_owner_a_ripple() {
+        let owner = entry("owner");
+        let artifact = |content: &[u8]| {
+            crate::EntryArtifact::new(
+                id("owner"),
+                crate::EntryArtifactPath::new(std::path::Path::new("note.txt")).unwrap(),
+                content.to_vec(),
+            )
+        };
+        let anchor =
+            TideEntrySnapshot::from_lake(std::slice::from_ref(&owner), &[artifact(b"old")])
+                .unwrap();
+        let waterline = TideEntrySnapshot::from_lake(&[owner], &[artifact(b"new")]).unwrap();
+
+        let tide =
+            Tide::from_snapshots(&anchor, &waterline, &belongs_settings(true, true)).unwrap();
+
+        assert!(tide.ripple_ids().contains(&id("owner")));
     }
 
     #[test]

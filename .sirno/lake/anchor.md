@@ -1,5 +1,5 @@
 ---
-desc: The Git-backed accepted baseline for Sirno Lake review.
+desc: The Git revision that Tide compares the lake against, resolved when a report runs.
 name: Anchor
 category:
   - implemented
@@ -13,53 +13,43 @@ refines:
   - versioning
 ---
 
-Anchor is the accepted-baseline subsystem for a Sirno Lake.
+Anchor is the baseline revision of a Sirno Lake review.
+It names the Git commit whose *lake* Tide compares against the waterline,
+the current *lake* on disk.
 
-It records the reviewed Sirno Lake state as tracked semantic fingerprints.
-Git owns history, branching, restore, retention, and destructive history operations.
-Anchor owns the accepted design baseline
-and the Tide comparison against that baseline.
+Sirno resolves Anchor each time a report runs and stores nothing.
+Git owns history, branching, restore, retention, and destructive history operations,
+so a rebase, squash, or garbage collection cannot leave Anchor dangling.
 
-Anchor is intentionally small.
-It records enough accepted state for comparison,
-then lets Git preserve every historical version of that state.
-It does not store old entry bodies, private snapshots, checkout state, or retention policy.
+## Resolution
 
-Its local contract is accepted-state comparison:
+Anchor resolves in this order:
 
-- write the accepted baseline to `.sirno/anchor.toml`;
-- compare the current waterline against that baseline;
-- expose current ripples through project status;
-- accept a new baseline only after review-mode checks pass.
+| Source | Anchor |
+|---|---|
+| `--since REV` | The commit `REV` names. |
+| Default branch | The merge-base of `HEAD` and `origin/HEAD`. |
+| No default branch | `HEAD`. |
+| No commit yet | An empty *lake*, so every *entry* is added. |
 
-## Command Surface
+The merge-base default covers a whole branch together with uncommitted work.
+On the default branch itself, it covers unpushed commits and uncommitted work.
 
-`anchor-commands` owns Anchor command spelling and behavior.
-This entry owns the accepted-baseline subsystem contract.
+## Reading The Anchor Lake
+
+Sirno reads the configured *lake* path from the Anchor commit
+and parses it the way it parses the waterline,
+with the meta registry discovered at that commit.
+Generated footer regions are stripped from both sides before comparison.
+An Anchor *lake* that does not parse is a command error,
+and a different `--since` revision is the repair.
+
+The Anchor *lake* is never written back to the repository.
+Upstream pins and *misty lake* manifests keep their own stored states,
+because Git cannot supply them.
 
 ## Related Design Entries
 
-Anchor is the subsystem boundary.
-Smaller entries own the concrete file-state contracts.
-These related entries are the review route through those contracts:
-
-- *Anchor File* defines `.sirno/anchor.toml` and fingerprint semantics.
-- *Control Files* defines `.sirno/` placement, target file ownership, and merge validity.
 - *Tide* defines how Anchor differences become review work.
+- *Versioning* defines the boundary between Git history and Sirno review.
 - *Upstream File* defines upstream dependency pins.
-- *Versioning* defines the boundary between Git history and Sirno accepted baselines.
-
-## Accepted Baseline Behavior
-
-Project status compares the current waterline against `.sirno/anchor.toml`.
-If Anchor is absent, Tide treats the current lake as added against an empty baseline.
-Anchor update writes a new `.sirno/anchor.toml`
-after review-mode checks pass
-and the default editable mist has no pending ripples or blockers.
-Tide does not gate the update;
-its report is the reading list a reviewer uses before accepting.
-
-Anchor keeps history responsibilities in Git.
-It stores accepted fingerprints for comparison,
-not old entry bodies, private snapshots, checkout state, or retention policy.
-Entry-owned artifacts stay part of the lake state through owner artifact-tree fingerprints.

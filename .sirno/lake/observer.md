@@ -7,7 +7,7 @@ category:
 belongs:
   - lake-review
 prerequisite:
-  - anchor-file
+  - anchor
   - ripple
   - tide
   - structural-check
@@ -28,7 +28,7 @@ A change asks a reader whether a claim still holds, so its report is advice.
 A state fact is something Sirno can see, so its diagnostic follows the check boundary.
 Neither channel stores findings, acknowledgments, or waivers.
 An edit clears a diagnostic,
-and Anchor update starts the next Tide report from the accepted waterline.
+and a Tide report ends once the default branch absorbs the change it covers.
 *Tide* explains why a stored review obligation does not scale.
 
 ## Change Observation
@@ -38,19 +38,11 @@ Each relation entry is a change observer:
 its `meta.ripple` lists choose which neighbors of a *ripple* Tide lists.
 
 This proposal adds evidence as a second change source.
-Anchor stores an evidence fingerprint for each *entry* that *witness* blocks name.
-The fingerprint hashes every *witness* block for that *entry*,
+Tide scans *witness* blocks in the *repository* at Anchor and in the working tree.
+It compares every block for one *entry*,
 ordered by file path and position,
 over each path and block body with normalized line endings.
-It sits beside `artifact_fingerprint` in the entry record:
-
-```toml
-[entries.tide]
-fingerprint = "sha256:..."
-evidence_fingerprint = "sha256:..."
-```
-
-An *evidence ripple* exists when that fingerprint differs between Anchor and the waterline.
+An *evidence ripple* exists when those blocks differ between the two states.
 Evidence reaches the report in both *transform* directions:
 
 | Direction | Cause | Tide lists |
@@ -128,7 +120,7 @@ The options are candidates, not a ranking.
 ## Self-Application
 
 This *entry* is transitional.
-It amends `anchor-file`, `ripple`, `tide`, `structural-check`, and `category`,
+It amends `anchor`, `ripple`, `tide`, `structural-check`, and `category`,
 and it builds on `witness` and `diagnostics`.
 It lists them as prerequisites,
 so a change to any of them puts this *entry* in the Tide report today.

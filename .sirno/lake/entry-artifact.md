@@ -6,11 +6,9 @@ category:
   - implemented
 belongs:
   - entry
-  - anchor
 prerequisite:
   - entry
   - reservoir
-  - anchor
 ---
 
 An *entry artifact* is a lake-owned file attached to one *entry*.
@@ -36,5 +34,5 @@ Artifact mutation commands follow the same ownership rule as entry writes:
 a glacier *entry* blocks changes to its artifact tree.
 
 Git stores artifact bytes as ordinary lake files.
-Anchor stores one owner artifact-tree fingerprint for an entry when that entry owns artifacts.
-This lets Tide detect artifact changes without copying artifact bytes into Anchor.
+Tide compares each owner's artifact tree between Anchor and the waterline,
+so an artifact change makes its owner a *ripple*.

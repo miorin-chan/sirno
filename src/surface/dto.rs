@@ -15,7 +15,7 @@ use crate::surface::output::{
     format_query_json, query_result_records,
 };
 use crate::{
-    CheckMode, EntryAddress, EntryAddressError, EntryAtom, EntryDirectoryReport,
+    Anchor, CheckMode, EntryAddress, EntryAddressError, EntryAtom, EntryDirectoryReport,
     EntryIntrinsicFields, EntryStructuralMatcher, GenLinkDirectoryReport, MetaFieldRecord,
     StructuralEdgeSettings, Tide, TideStatus, UpstreamSettings, WitnessRecord,
 };
@@ -33,7 +33,6 @@ pub enum StructuredOutputFormat {
 pub(crate) type QueryOutputFormat = StructuredOutputFormat;
 pub(crate) type StatusOutputFormat = StructuredOutputFormat;
 pub(crate) type TideOutputFormat = StructuredOutputFormat;
-pub(crate) type AnchorOutputFormat = StructuredOutputFormat;
 
 /// Tide status detail selected by command callers.
 #[derive(
@@ -46,64 +45,6 @@ pub enum TideStatusMode {
     Review,
     /// Show full workitems with their sources.
     Full,
-}
-
-/// Anchor ripple class for one entry.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum AnchorRippleKind {
-    /// The entry exists in the lake but not in the anchor.
-    Added,
-    /// The entry exists in both places and has a different fingerprint.
-    Changed,
-    /// The entry exists in the anchor but not in the lake.
-    Deleted,
-}
-
-/// One entry-level difference between the current lake and the anchor.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AnchorRippleRecord {
-    /// Entry address.
-    pub id: EntryAddress,
-    /// Ripple class.
-    pub kind: AnchorRippleKind,
-}
-
-/// Anchor status embedded in project status.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StatusAnchor {
-    /// Whether the lake matches the stored anchor.
-    pub ok: bool,
-    /// Whether `.sirno/anchor.toml` exists.
-    pub initialized: bool,
-    /// Anchor file path.
-    pub anchor_path: String,
-    /// Lake path.
-    pub lake_path: String,
-    /// Number of current lake entries.
-    pub entry_count: usize,
-    /// Number of current entry-level ripples.
-    pub ripple_count: usize,
-    /// Current entry-level ripples.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub ripples: Vec<AnchorRippleRecord>,
-    /// Human-readable summary.
-    pub message: String,
-}
-
-/// JSON-ready Anchor update result.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AnchorUpdateResult {
-    /// Whether the anchor was written.
-    pub ok: bool,
-    /// Anchor file path.
-    pub anchor_path: String,
-    /// Lake path.
-    pub lake_path: String,
-    /// Number of entries written to the anchor.
-    pub entry_count: usize,
-    /// Human-readable summary.
-    pub message: String,
 }
 
 impl TideStatusMode {
@@ -1210,38 +1151,6 @@ pub struct StatusCheckPolicy {
     pub render: bool,
 }
 
-/// Compact Tide report summary for project status.
-///
-/// Tide is advisory: these counts never block status or Anchor update.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StatusTide {
-    /// Whether the current ripples produce no workitems.
-    pub clear: bool,
-    /// Number of workitems.
-    pub workitems: usize,
-    /// Number of waves with at least one workitem.
-    pub waves: usize,
-    /// Number of entries worth reviewing.
-    pub review_entries: usize,
-}
-
-impl StatusTide {
-    pub(crate) fn from_tide(tide: &Tide) -> Self {
-        let waves = tide
-            .statuses()
-            .iter()
-            .map(|status| &status.workitem.ripple)
-            .collect::<std::collections::BTreeSet<_>>()
-            .len();
-        Self {
-            clear: tide.is_clear(),
-            workitems: tide.statuses().len(),
-            waves,
-            review_entries: tide.review_entries().len(),
-        }
-    }
-}
-
 /// Project status detail selected by command callers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -1306,12 +1215,6 @@ impl StatusRequest {
 pub struct StatusBlockers {
     /// Number of selected-mode lake check errors.
     pub check_errors: usize,
-    /// Whether the Anchor baseline is missing, when Anchor could be inspected.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub anchor_missing: Option<bool>,
-    /// Number of Anchor ripples, when Anchor could be inspected.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub anchor_ripples: Option<usize>,
     /// Number of changed mist entries, when mist status could be loaded.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mist_changed_entries: Option<usize>,
@@ -1327,15 +1230,11 @@ pub struct StatusBlockers {
 }
 
 impl StatusBlockers {
-    pub(crate) fn from_parts(
-        check: &LakeCheckResult, anchor: Option<&StatusAnchor>, mist: Option<&MistStatusResult>,
-    ) -> Self {
+    pub(crate) fn from_parts(check: &LakeCheckResult, mist: Option<&MistStatusResult>) -> Self {
         let check_errors = check.diagnostics.iter().filter(|item| item.severity == "error").count();
         let check_errors = if check_errors == 0 && check.has_errors { 1 } else { check_errors };
         Self {
             check_errors,
-            anchor_missing: anchor.map(|anchor| !anchor.initialized),
-            anchor_ripples: anchor.map(|anchor| anchor.ripple_count),
             mist_changed_entries: mist.map(|mist| mist.changed_entries.len()),
             mist_stale_entries: mist.map(|mist| mist.stale_entries.len()),
             mist_missing_entries: mist.map(|mist| mist.missing_entries.len()),
@@ -1349,11 +1248,6 @@ impl StatusBlockers {
             + self.mist_stale_entries.unwrap_or(0)
             + self.mist_missing_entries.unwrap_or(0)
             + self.mist_staged_paths.unwrap_or(0)
-    }
-
-    /// Return true when Anchor is missing or has pending ripples.
-    pub fn has_anchor_blocker(&self) -> bool {
-        self.anchor_missing.unwrap_or(false) || self.anchor_ripples.unwrap_or(0) > 0
     }
 }
 
@@ -1380,12 +1274,6 @@ pub struct StatusResult {
     /// Structural link relation summaries.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub structural_fields: Vec<StructuralFieldStatus>,
-    /// Tide report summary when the lake can be compared against Anchor.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tide: Option<StatusTide>,
-    /// Anchor summary when the lake can be compared against the accepted baseline.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub anchor: Option<StatusAnchor>,
     /// Default mist projection status.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mist: Option<MistStatusResult>,
@@ -1394,16 +1282,41 @@ pub struct StatusResult {
     pub check: Option<LakeCheckResult>,
 }
 
+/// Tide report together with the Anchor it was derived against.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TideReport {
+    /// Resolved Anchor revision.
+    pub anchor: Anchor,
+    /// Derived workitems.
+    pub tide: Tide,
+}
+
 /// JSON-ready tide status result.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct TideStatusResult {
     /// Whether the report was derived.
     pub ok: bool,
+    /// Resolved Anchor revision.
+    pub anchor: Anchor,
     /// Entry addresses worth reviewing for the current ripples.
     pub review_entries: Vec<EntryAddress>,
     /// Full workitems when requested.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub statuses: Vec<TideStatus>,
+}
+
+impl TideStatusResult {
+    /// Build the result for the selected detail mode.
+    pub fn from_report(report: TideReport, mode: TideStatusMode) -> Self {
+        let statuses =
+            if mode.includes_workitems() { report.tide.statuses().to_vec() } else { Vec::new() };
+        Self {
+            ok: true,
+            anchor: report.anchor,
+            review_entries: report.tide.review_entries(),
+            statuses,
+        }
+    }
 }
 
 /// Selected path classes for an entry address lookup.

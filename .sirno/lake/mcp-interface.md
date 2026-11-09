@@ -55,7 +55,6 @@ MCP tool names are stable snake-case names prefixed with `sirno_`:
 - lake: `sirno_lake_init` and `sirno_lake_move`
 - mist: `sirno_mist_status`, `sirno_mist_intake`, `sirno_mist_render`,
   and `sirno_mist_render_delete`
-- anchor: `sirno_anchor_update`
 - tide: `sirno_tide_status`
 
 MCP tools accept typed JSON arguments.
@@ -96,8 +95,9 @@ Edit mode keeps dangling structural references as warnings.
 Review mode reports them as errors.
 Summary returns `ok`, project paths, entry and structural-field counts,
 blocker counts, and a short message.
-Normal adds check policy, Tide summary, Anchor summary, and default mist status.
-Full adds structural link policy, selected-mode check output, and Anchor ripples.
+Normal adds check policy and default mist status.
+Full adds structural link policy and selected-mode check output.
+`sirno_tide_status` accepts `show: review | full` and an optional `since` revision.
 `sirno_entry_rg` accepts `args: string[]` and returns captured `exit_code`, `stdout`, and `stderr`.
 `sirno_entry_witness` accepts `{ id }` by default.
 Default records contain `entry`, `location`, and `body`.

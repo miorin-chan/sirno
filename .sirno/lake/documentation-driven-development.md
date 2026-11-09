@@ -9,7 +9,6 @@ belongs:
 prerequisite:
   - introduction
   - methodology
-  - anchor
   - concept-driven-development
 ---
 
@@ -28,7 +27,7 @@ Review happens at the grain of one *entry*:
 small enough to hold in one head,
 durable enough to outlive the edit that introduced it.
 When an *entry* has been read and approved,
-Anchor accepts it into the baseline.
+a commit accepts it into the project history.
 
 An accepted *entry* is a contract.
 Future agents — LLM or human alike — read it before they touch it.

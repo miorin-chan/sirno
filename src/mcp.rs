@@ -406,19 +406,11 @@ impl SirnoMcpServer {
     }
     // sirno:witness:upstream-commands:end
 
-    // sirno:witness:anchor-commands:begin
-    /// Accept the current lake as the new anchor baseline.
-    #[tool(name = "sirno_anchor_update")]
-    fn anchor_update(&self) -> McpToolResult {
-        result(self.context.anchor_update())
-    }
-    // sirno:witness:anchor-commands:end
-
     // sirno:witness:tide-commands:begin
-    /// Report entries worth reviewing for the current lake ripples.
+    /// Report entries worth reviewing for lake ripples since the Anchor revision.
     #[tool(name = "sirno_tide_status")]
     fn tide_status(&self, Parameters(params): Parameters<TideStatusParams>) -> McpToolResult {
-        result(self.context.tide_status(params.show))
+        result(self.context.tide_status(params.show, params.since.as_deref()))
     }
     // sirno:witness:tide-commands:end
 }
@@ -730,6 +722,9 @@ struct TideStatusParams {
     /// Select review entries or full workitems.
     #[serde(default)]
     show: TideStatusMode,
+    /// Revision to compare against. Omit it for the merge-base with the default branch.
+    #[serde(default)]
+    since: Option<String>,
 }
 
 #[cfg(test)]
@@ -750,7 +745,6 @@ mod tests {
 
     // sirno:witness:mcp-interface:begin
     const EXPECTED_TOOLS: &[&str] = &[
-        "sirno_anchor_update",
         "sirno_cwd",
         "sirno_entry_artifact_add",
         "sirno_entry_artifact_list",
@@ -1167,29 +1161,21 @@ Body.
             }))
             .unwrap();
 
-        assert_eq!(structured(&summary)["ok"], false);
+        assert_eq!(structured(&summary)["ok"], true);
         assert_eq!(structured(&summary)["entry_count"], 3);
         assert_eq!(structured(&summary)["blockers"]["check_errors"], 0);
-        assert_eq!(structured(&summary)["blockers"]["anchor_missing"], true);
-        assert_eq!(structured(&summary)["blockers"]["anchor_ripples"], 3);
-        assert_eq!(structured(&summary)["message"], "status has blockers: anchor missing");
+        assert!(structured(&summary)["message"].as_str().unwrap().starts_with("status clean:"));
         assert!(structured(&summary).get("check_policy").is_none());
         assert!(structured(&summary).get("structural_fields").is_none());
-        assert!(structured(&summary).get("tide").is_none());
-        assert!(structured(&summary).get("anchor").is_none());
         assert!(structured(&summary).get("mist").is_none());
         assert!(structured(&summary).get("check").is_none());
 
         assert_eq!(structured(&normal)["check_policy"]["mode"], "review");
-        assert!(structured(&normal).get("tide").is_some());
-        assert_eq!(structured(&normal)["anchor"]["initialized"], false);
         assert!(structured(&normal).get("mist").is_some());
         assert!(structured(&normal).get("structural_fields").is_none());
         assert!(structured(&normal).get("check").is_none());
 
         assert_eq!(structured(&full)["check"]["ok"], true);
-        assert_eq!(structured(&full)["anchor"]["ripple_count"], 3);
-        assert_eq!(structured(&full)["anchor"]["ripples"].as_array().unwrap().len(), 3);
         let structural_field_count =
             structured(&full)["structural_field_count"].as_u64().unwrap() as usize;
         if structural_field_count == 0 {
@@ -1206,14 +1192,22 @@ Body.
     fn tide_status_defaults_to_review_entries() {
         let temp = tempfile::tempdir().unwrap();
         let config_path = write_open_tide_project(temp.path());
+        let init = std::process::Command::new("git")
+            .arg("-C")
+            .arg(temp.path())
+            .args(["init", "--quiet"])
+            .output()
+            .unwrap();
+        assert!(init.status.success());
         let server = SirnoMcpServer::new(SurfaceContext::new(config_path));
 
         let summary = server.tide_status(Parameters(TideStatusParams::default())).unwrap();
         let full = server
-            .tide_status(Parameters(TideStatusParams { show: TideStatusMode::Full }))
+            .tide_status(Parameters(TideStatusParams { show: TideStatusMode::Full, since: None }))
             .unwrap();
 
         assert_eq!(structured(&summary)["ok"], true);
+        assert_eq!(structured(&summary)["anchor"]["source"], "unborn");
         assert_eq!(structured(&summary)["review_entries"], json!(["beta"]));
         assert!(structured(&summary).get("statuses").is_none());
         assert_eq!(structured(&full)["review_entries"], json!(["beta"]));
@@ -1384,14 +1378,10 @@ Body.
             .unwrap();
 
         let status = result.structured_content.as_ref().unwrap();
-        assert_eq!(status["ok"], false);
+        assert_eq!(status["ok"], true);
         assert_eq!(status["entry_count"], 3);
         assert_eq!(status["blockers"]["check_errors"], 0);
-        assert_eq!(status["blockers"]["anchor_missing"], true);
-        assert_eq!(status["blockers"]["anchor_ripples"], 3);
-        assert_eq!(status["message"], "status has blockers: anchor missing");
         assert!(status.get("check_policy").is_none());
-        assert!(status.get("anchor").is_none());
 
         let full_result = client
             .peer()
@@ -1404,7 +1394,6 @@ Body.
         let full_status = full_result.structured_content.as_ref().unwrap();
         assert_eq!(full_status["check_policy"]["mode"], "review");
         assert_eq!(full_status["check"]["ok"], true);
-        assert_eq!(full_status["anchor"]["initialized"], false);
 
         let cwd = client
             .peer()

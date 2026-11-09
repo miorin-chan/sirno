@@ -47,6 +47,6 @@ Project-owned files make a local lakelet.
 An upstream declaration can claim the same domain as a glacier,
 but crystallization rejects that claim while project-owned files occupy the path.
 
-Sirno Anchor records entries by flattened entry address.
-It does not store separate namespace or lakelet baselines.
+Tide compares entries by flattened entry address.
+Sirno keeps no separate namespace or lakelet baselines.
 Git records the folder history.

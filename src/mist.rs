@@ -14,8 +14,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tracing::trace;
 
-use crate::anchor::{AnchorError, SIRNO_CONTROL_DIR_NAME, entry_fingerprint};
+use crate::config::SIRNO_CONTROL_DIR_NAME;
 use crate::entry::Entry;
+use crate::fingerprint::{FingerprintError, entry_fingerprint};
 use crate::identifier::{EntryAddress, EntryAtom, EntryAtomError};
 use crate::query::{EntryQuery, EntryStructuralMatcher, VagueEntryQuery};
 use crate::structural::{StructuralEdgeDirection, StructuralRenderSettings, StructuralSettings};
@@ -487,7 +488,7 @@ pub enum MistError {
     },
     /// A canonical entry fingerprint could not be produced.
     #[error("failed to fingerprint mist source entry")]
-    Fingerprint(#[from] AnchorError),
+    Fingerprint(#[from] FingerprintError),
     /// A mist directory could not be created.
     #[error("failed to create mist directory {path}")]
     CreateDirectory {

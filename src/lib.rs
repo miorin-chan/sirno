@@ -11,6 +11,7 @@ pub mod check;
 pub mod config;
 pub mod surface;
 pub mod entry;
+pub mod fingerprint;
 pub mod identifier;
 pub mod lake;
 pub mod mcp;
@@ -24,10 +25,7 @@ pub mod tide;
 pub mod upstream;
 pub mod witness;
 
-pub use crate::anchor::{
-    ANCHOR_FILE_NAME, ANCHOR_SCHEMA, AnchorEntry, AnchorEntryMap, AnchorError, AnchorFile,
-    SIRNO_CONTROL_DIR_NAME,
-};
+pub use crate::anchor::{Anchor, AnchorError, AnchorLake, GitCommit, GitWorktree};
 pub use crate::artifact::{
     ARTIFACT_DIRECTORY_NAME, EntryArtifact, EntryArtifactPath, EntryArtifactPathError,
 };
@@ -36,12 +34,15 @@ pub use crate::check::{
 };
 pub use crate::config::{
     CONFIG_FILE_NAME, CheckSettings, ConfigError, LakeSettings, RepoMember, RepoSettings,
-    SirnoConfig, UpstreamRef, UpstreamSettings, UpstreamSettingsMap, WitnessDelimiterSettings,
-    WitnessSettings,
+    SIRNO_CONTROL_DIR_NAME, SirnoConfig, UpstreamRef, UpstreamSettings, UpstreamSettingsMap,
+    WitnessDelimiterSettings, WitnessSettings,
 };
 pub use crate::entry::{
     Entry, EntryIntrinsicFields, EntryMeta, EntryMetaType, EntryMetadata, EntryParseError,
     EntryStructuralFields, META_FIELD, RawEntry,
+};
+pub use crate::fingerprint::{
+    FingerprintError, artifact_tree_fingerprint, canonical_entry_source, entry_fingerprint,
 };
 pub use crate::identifier::{EntryAddress, EntryAddressError, EntryAtom, EntryAtomError};
 pub use crate::lake::{

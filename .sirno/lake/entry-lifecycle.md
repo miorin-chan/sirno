@@ -12,7 +12,7 @@ prerequisite:
 
 An *entry lifecycle* describes how one lake Markdown *entry* moves through the editable lake.
 The waterline is the current lake.
-Anchor is the accepted baseline used for comparison.
+Anchor is the Git revision used for comparison.
 
 The lifecycle has stored states and check gates.
 Stored states are visible from files and metadata.
@@ -23,7 +23,7 @@ observe entries without changing their lifecycle state.
 ## Creation And Editing
 
 Creation and ordinary editing are lake operations.
-They create or change the working file before Anchor accepts the result.
+They create or change the working file before a commit accepts the result.
 
 ```mermaid
 stateDiagram-v2
@@ -35,17 +35,18 @@ stateDiagram-v2
 
 ## Review And Anchor
 
-Review and Anchor update move a valid working file set into the aligned state.
+Review moves a valid working file set into the reviewed state.
+A new Anchor that contains the reviewed *entry* makes it aligned.
 The reviewed state is a command gate,
 not a flag stored on the entry file.
 
 ```mermaid
 stateDiagram-v2
     working --> reviewed: check succeeds
-    reviewed --> aligned: anchor update
+    reviewed --> aligned: anchor moves past the change
     reviewed --> working: edit again
 
-    aligned --> working: edit / mist render / rename
+    aligned --> working: edit / rename
     aligned --> absent: delete file
 ```
 
@@ -59,17 +60,19 @@ It is the normal editing state.
 Direct Markdown edits, generated-link rendering, metadata updates, and renames keep the file
 in working state.
 A rename changes the *entry address*.
-For Anchor, the old path and new path are different entry records.
+For Tide, the old path and new path are different *entries*.
 
-`reviewed` means the working file set passed the checks required by Anchor update.
+`reviewed` means the working file set passed review-mode checks.
 It is a gate, not a stored state.
 A later edit, stale generated footer, bad structural reference, bad witness reference, parse error,
 or unsupported lake file can remove this gate.
 
-`aligned` means the canonical waterline *entry* matches Anchor.
-Generated-link regions are lake projections and are ignored by the Anchor fingerprint.
+`aligned` means the canonical waterline *entry* matches the *entry* at Anchor.
+Generated-link regions are lake projections and are ignored by the comparison.
 An aligned entry can still be writable.
-Editing it moves it back to working state until the next successful Anchor update.
+Editing it moves it back to working state.
+By default, Anchor moves when the default branch absorbs a commit,
+so a merged change becomes aligned.
 
 Glacier entries move through the same states,
 but only crystallization writes them.
@@ -80,7 +83,7 @@ Ordinary entry commands refuse to change a glacier entry.
 `sirno mist render` changes only Sirno-owned generated footer regions in a misty lake.
 `sirno render` is shorthand for the default or active mist render.
 Those regions help readers navigate,
-but they are ignored by Anchor fingerprints.
+but Tide ignores them.
 Authored prose and metadata are the accepted entry content.
 
 `sirno status`, `sirno query`, `sirno rg`, and `sirno witness`

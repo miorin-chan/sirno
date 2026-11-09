@@ -28,8 +28,8 @@ edit, and receive rendered output in.
 The *lake* is a human-readable intermediate representation:
 text first, structured enough for tools,
 and compact enough for humans and agents to inspect locally.
-Anchor records the accepted baseline for the *lake*.
-Git versions the *lake* and Anchor file together.
+Git versions the *lake*,
+and Tide compares it against *Anchor*, a Git revision.
 The reservoir is the versioned lake surface.
 Misty lakes remain projected working surfaces.
 

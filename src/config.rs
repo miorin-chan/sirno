@@ -19,6 +19,8 @@ use crate::identifier::EntryAtom;
 
 /// Canonical Sirno project config filename.
 pub const CONFIG_FILE_NAME: &str = "Sirno.toml";
+/// Directory that holds project-local Sirno control files.
+pub const SIRNO_CONTROL_DIR_NAME: &str = ".sirno";
 
 // sirno:witness:project-config:begin
 macro_rules! witness_entry_address_capture_regex {

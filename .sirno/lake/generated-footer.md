@@ -64,8 +64,8 @@ The footer is derived from metadata.
 Changing a generated link by hand does not change the metadata.
 Changing the metadata and regenerating the footer is the correct path.
 The sentinels make that ownership boundary visible in the *entry* file itself.
-Anchor fingerprints ignore the *generated footer*.
-The accepted baseline keeps canonical metadata and prose,
+Tide ignores the *generated footer*.
+Its comparison covers canonical metadata and prose,
 not rendered navigation projections.
 
 The active mist's structural render settings control which link relations appear.

@@ -11,9 +11,9 @@ use serde::Serialize;
 use unicode_width::UnicodeWidthStr;
 
 use crate::surface::dto::{
-    AnchorRippleKind, AnchorRippleRecord, AnchorUpdateResult, ConfigCommentResult,
-    DiagnosticRecord, MistIntakeResult, MistStatusResult, PathRecord, QueryColumn, QueryColumns,
-    QueryOutputFormat, QueryResults, QueryValue, RenderResult, SkillWrapperRecord, StatusResult,
+    ConfigCommentResult, DiagnosticRecord, MistIntakeResult, MistStatusResult, PathRecord,
+    QueryColumn, QueryColumns, QueryOutputFormat, QueryResults, QueryValue, RenderResult,
+    SkillWrapperRecord, StatusResult,
 };
 use crate::surface::error::CommandError;
 use crate::{
@@ -237,31 +237,6 @@ pub(crate) fn print_upstream_status_report(result: &UpstreamStatusReport) {
     anstream::print!("{}", format_upstream_status_report_with_style(result, OutputStyle::Styled));
 }
 
-pub(crate) fn print_anchor_update_result(result: &AnchorUpdateResult) {
-    anstream::println!("{}", result.message);
-}
-
-fn format_anchor_ripple_table(ripples: &[AnchorRippleRecord]) -> String {
-    let rows = ripples
-        .iter()
-        .map(|record| vec![record.id.to_string(), anchor_ripple_kind_label(record.kind).to_owned()])
-        .collect::<Vec<_>>();
-    format_human_table_with_width_and_style(
-        vec!["entry".to_owned(), "ripple".to_owned()],
-        rows,
-        None,
-        OutputStyle::Plain,
-    )
-}
-
-fn anchor_ripple_kind_label(kind: AnchorRippleKind) -> &'static str {
-    match kind {
-        | AnchorRippleKind::Added => "added",
-        | AnchorRippleKind::Changed => "changed",
-        | AnchorRippleKind::Deleted => "deleted",
-    }
-}
-
 fn format_upstream_status_report_with_style(
     result: &UpstreamStatusReport, style: OutputStyle,
 ) -> String {
@@ -358,49 +333,6 @@ fn format_status_result_with_style(
             style_text("failed", SemanticStyle::Error, style)
         ));
     }
-    if let Some(tide) = &result.tide {
-        if tide.clear {
-            output.push_str(&format!(
-                "tide: {}\n",
-                style_text("clear", SemanticStyle::Success, style)
-            ));
-        } else {
-            output.push_str(&format!(
-                "tide: {} {} in {} {}, {} review {}\n",
-                tide.workitems,
-                plural(tide.workitems, "workitem", "workitems"),
-                tide.waves,
-                plural(tide.waves, "wave", "waves"),
-                tide.review_entries,
-                plural(tide.review_entries, "entry", "entries")
-            ));
-        }
-    }
-    if let Some(anchor) = &result.anchor {
-        if anchor.ok {
-            output.push_str(&format!(
-                "anchor: {} ({})\n",
-                style_text("current", SemanticStyle::Success, style),
-                anchor.anchor_path
-            ));
-        } else if !anchor.initialized {
-            output.push_str(&format!(
-                "anchor: {} ({})\n",
-                style_text("missing", SemanticStyle::Warning, style),
-                anchor.anchor_path
-            ));
-        } else {
-            output.push_str(&format!(
-                "anchor: {} {} ({})\n",
-                anchor.ripple_count,
-                plural(anchor.ripple_count, "ripple", "ripples"),
-                anchor.anchor_path
-            ));
-        }
-        if !anchor.ripples.is_empty() {
-            output.push_str(&format_anchor_ripple_table(&anchor.ripples));
-        }
-    }
     if let Some(mist) = &result.mist {
         if mist.ok {
             output.push_str(&format!(
@@ -423,8 +355,6 @@ fn format_status_result_with_style(
             "inspect diagnostics with `sirno status --show full`"
         } else if result.blockers.mist_blocker_count() > 0 {
             "inspect projection changes with `sirno mist status`"
-        } else if result.blockers.has_anchor_blocker() {
-            "review the entries `sirno tide status` lists, then accept the lake with `sirno anchor update`"
         } else {
             "inspect project details with `sirno status --show full`"
         };

@@ -50,8 +50,8 @@ A misty lake may contain only the selected entries.
 A misty lake is a working surface.
 Humans, agents, editors, and local tools may read and edit it directly.
 Those edits are *mist ripples* until explicit intake writes them back into the reservoir.
-Anchor update should refuse to accept the reservoir while an editable misty lake has
-unintaken ripples, stale state, conflicts, or staged workspace files.
+Project status reports an editable misty lake with
+unintaken ripples, stale state, conflicts, or staged workspace files as blocked.
 
 A misty lake carries a local manifest at `.sirno/mist.toml` inside the projection.
 The manifest identifies the mist spec,

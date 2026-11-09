@@ -10,9 +10,7 @@ prerequisite:
   - metadata
 ---
 
-Query selects parsed *entries* from the lake or,
-when anchor is configured,
-from one *anchor* version.
+Query selects parsed *entries* from the lake.
 
 It reads *entry* paths, metadata, and bodies.
 The *generated footers* are projections for navigation,

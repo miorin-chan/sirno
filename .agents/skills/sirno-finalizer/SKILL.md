@@ -1,7 +1,7 @@
 ---
 name: sirno-finalizer
 description: >-
-  Finalize reviewed Sirno work: validate the lake, read the Tide report, update Anchor,
+  Finalize reviewed Sirno work: validate the lake, read the Tide report,
   stage scoped files, and commit by default.
 ---
 

@@ -12,31 +12,30 @@ use indexmap::IndexMap;
 
 use crate::skills::{BundledSkill, BundledSkillWrapper};
 use crate::surface::dto::{
-    AnchorRippleKind, AnchorRippleRecord, AnchorUpdateResult, ArtifactAddRequest,
-    ArtifactChangeResult, ArtifactListResult, ArtifactRemoveRequest, ArtifactRenameRequest,
-    ConfigCommentResult, CwdResult, EntryFileResult, EntryNewRequest, EntryPathsRequest,
-    EntryReadMetadataFields, EntryReadMetadataValue, EntryReadRequest, EntryReadResult,
-    EntryRenameResult, LakeCheckResult, LakeInitRequest, LakeInitResult, MistIntakeResult,
-    MistStatusResult, MovePathResult, PathRecord, QueryColumn, QueryColumnSelection, QueryColumns,
-    QueryRequest, QueryResponse, QueryResults, QueryRun, RenderResult, RgRequest, RgResult,
-    SkillResourceContext, SkillWrapperRecord, SkillWrapperResult, StatusAnchor, StatusBlockers,
-    StatusCheckPolicy, StatusRequest, StatusResult, StatusTide, StructuralEdgeStatus,
-    StructuralFieldStatus, StructuralFilter, StructuralStateFilter, StructuralTarget,
-    TideStatusMode, TideStatusResult, UpstreamAddRequest, UpstreamCrystallizeRequest,
-    WitnessRecordResult, WitnessResult,
+    ArtifactAddRequest, ArtifactChangeResult, ArtifactListResult, ArtifactRemoveRequest,
+    ArtifactRenameRequest, ConfigCommentResult, CwdResult, EntryFileResult, EntryNewRequest,
+    EntryPathsRequest, EntryReadMetadataFields, EntryReadMetadataValue, EntryReadRequest,
+    EntryReadResult, EntryRenameResult, LakeCheckResult, LakeInitRequest, LakeInitResult,
+    MistIntakeResult, MistStatusResult, MovePathResult, PathRecord, QueryColumn,
+    QueryColumnSelection, QueryColumns, QueryRequest, QueryResponse, QueryResults, QueryRun,
+    RenderResult, RgRequest, RgResult, SkillResourceContext, SkillWrapperRecord,
+    SkillWrapperResult, StatusBlockers, StatusCheckPolicy, StatusRequest, StatusResult,
+    StructuralEdgeStatus, StructuralFieldStatus, StructuralFilter, StructuralStateFilter,
+    StructuralTarget, TideReport, TideStatusMode, TideStatusResult, UpstreamAddRequest,
+    UpstreamCrystallizeRequest, WitnessRecordResult, WitnessResult,
 };
 use crate::surface::error::CommandError;
 use crate::surface::output::{display_path, display_paths, output_path, query_result_rows};
 use crate::surface::rg::{RgPreprocessorLink, resolve_lake_path_for_rg};
 use crate::{
-    AnchorFile, CONFIG_FILE_NAME, CheckMode, Entry, EntryAddress, EntryArtifactPath, EntryAtom,
-    EntryDirectory, EntryDirectoryCheckSettings, EntryDirectoryError, EntryDirectoryReport,
+    CONFIG_FILE_NAME, CheckMode, Entry, EntryAddress, EntryArtifactPath, EntryAtom, EntryDirectory,
+    EntryDirectoryCheckSettings, EntryDirectoryError, EntryDirectoryReport,
     EntryDirectoryWritePolicy, EntryIntrinsicFields, EntryMetadata, EntryParseError, EntryQuery,
-    EntryStructuralMatcher, GenLinkDirectoryReport, GeneratedLinkBody, MetaFile, MetaRegistry,
-    MistManifest, MistManifestEntry, MistRenderSettings, MistSpec, SIRNO_CONTROL_DIR_NAME,
-    SirnoConfig, StructuralEdgeIndex, StructuralSettings, Tide, TideEntrySnapshot, TideStatus,
-    UpstreamCrystallizeReport, UpstreamFile, UpstreamGitCache, UpstreamStatusReport,
-    VagueEntryQuery, WitnessCheckSettings, WitnessRecord,
+    EntryStructuralMatcher, GenLinkDirectoryReport, GeneratedLinkBody, GitWorktree, MetaFile,
+    MetaRegistry, MistManifest, MistManifestEntry, MistRenderSettings, MistSpec,
+    SIRNO_CONTROL_DIR_NAME, SirnoConfig, StructuralEdgeIndex, StructuralSettings, Tide,
+    TideEntrySnapshot, UpstreamCrystallizeReport, UpstreamFile, UpstreamGitCache,
+    UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord,
 };
 
 #[derive(Clone, Debug)]
@@ -195,26 +194,21 @@ impl SurfaceContext {
     }
     // sirno:witness:mcp-interface:end
 
-    /// Return the current tide workitems in tuple order.
-    pub fn tide_statuses(&self) -> Result<Vec<TideStatus>, CommandError> {
-        let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        Ok(context.tide()?.statuses().to_vec())
-    }
-
-    /// Return entry addresses worth reviewing for the current ripples.
-    pub fn tide_review_entries(&self) -> Result<Vec<EntryAddress>, CommandError> {
-        let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        Ok(context.tide()?.review_entries())
+    /// Derive the Tide report against the Anchor that `since` selects.
+    ///
+    /// Without `since`, Anchor is the merge-base with the default branch, then `HEAD`.
+    // sirno:witness:tide-commands:begin
+    pub fn tide_report(&self, since: Option<&str>) -> Result<TideReport, CommandError> {
+        TideContext::load(&self.config_path, self.lake_path.as_deref())?.report(since)
     }
 
     /// Return the tide report as a JSON-first command result.
-    pub fn tide_status(&self, mode: TideStatusMode) -> Result<TideStatusResult, CommandError> {
-        let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let tide = context.tide()?;
-        let statuses =
-            if mode.includes_workitems() { tide.statuses().to_vec() } else { Vec::new() };
-        Ok(TideStatusResult { ok: true, review_entries: tide.review_entries(), statuses })
+    pub fn tide_status(
+        &self, mode: TideStatusMode, since: Option<&str>,
+    ) -> Result<TideStatusResult, CommandError> {
+        Ok(TideStatusResult::from_report(self.tide_report(since)?, mode))
     }
+    // sirno:witness:tide-commands:end
 
     /// Return repository witness records for one entry.
     pub fn witness_records(&self, id: &EntryAddress) -> Result<Vec<WitnessRecord>, CommandError> {
@@ -941,35 +935,6 @@ impl SurfaceContext {
     // sirno:witness:misty-lake:end
     // sirno:witness:mist-commands:end
 
-    // sirno:witness:anchor-commands:begin
-    /// Accept the current lake as the new anchor baseline.
-    // sirno:witness:versioning:begin
-    pub fn anchor_update(&self) -> Result<AnchorUpdateResult, CommandError> {
-        let context = TideContext::load(&self.config_path, self.lake_path.as_deref())?;
-        let report = context.checked_report(CheckMode::Review)?;
-        let mist_status = self.mist_status(Some(MistSpec::default_name()))?;
-        if mist_status.has_ripples_or_blockers() {
-            return Err(CommandError::AnchorUpdateMist(mist_status.message));
-        }
-
-        let anchor = context.anchor_from_report(&report)?;
-        anchor.write(&context.anchor_path)?;
-
-        Ok(AnchorUpdateResult {
-            ok: true,
-            anchor_path: display_path(&context.anchor_path),
-            lake_path: display_path(report.root()),
-            entry_count: anchor.entries.len(),
-            message: format!(
-                "anchored {} entries in {}",
-                anchor.entries.len(),
-                context.anchor_path.display()
-            ),
-        })
-    }
-    // sirno:witness:versioning:end
-    // sirno:witness:anchor-commands:end
-
     // sirno:witness:project-status-commands:begin
     /// Show the current Sirno project status.
     pub fn status(&self, request: StatusRequest) -> Result<StatusResult, CommandError> {
@@ -977,30 +942,12 @@ impl SurfaceContext {
             resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
         let report = EntryDirectory::new(&lake).check_with_settings(request.mode, &settings)?;
         let check = LakeCheckResult::from_report(&report);
-        let tide_context = if !check.has_errors {
-            Some(TideContext::load(&self.config_path, self.lake_path.as_deref())?)
-        } else {
-            None
-        };
-        let tide = if let Some(tide_context) = &tide_context {
-            Some(StatusTide::from_tide(&tide_context.tide()?))
-        } else {
-            None
-        };
-        let include_ripples = request.show.includes_full_details();
-        let anchor = if let Some(tide_context) = &tide_context {
-            Some(status_anchor_from_report(tide_context, &report, include_ripples)?)
-        } else {
-            None
-        };
         let mist = if !check.has_errors {
             Some(self.mist_status(Some(MistSpec::default_name()))?)
         } else {
             None
         };
-        let ok = check.ok
-            && anchor.as_ref().is_none_or(|anchor| anchor.ok)
-            && mist.as_ref().is_none_or(|mist| mist.ok || !mist.manifest_present);
+        let ok = check.ok && mist.as_ref().is_none_or(|mist| mist.ok || !mist.manifest_present);
         let structural_fields = report
             .structural()
             .with_tide_policies_from_entries(report.entries())
@@ -1019,7 +966,7 @@ impl SurfaceContext {
             .collect::<Vec<_>>();
         let structural_field_count = structural_fields.len();
         let check_policy = StatusCheckPolicy { mode: request.mode, render: settings.render };
-        let blockers = StatusBlockers::from_parts(&check, anchor.as_ref(), mist.as_ref());
+        let blockers = StatusBlockers::from_parts(&check, mist.as_ref());
         let message = status_message(ok, report.entries().len(), report.root(), &blockers);
         let show = request.show;
         Ok(StatusResult {
@@ -1036,8 +983,6 @@ impl SurfaceContext {
             } else {
                 Vec::new()
             },
-            tide: show.includes_domain_details().then_some(tide).flatten(),
-            anchor: show.includes_domain_details().then_some(anchor).flatten(),
             mist: show.includes_domain_details().then_some(mist).flatten(),
             // Note: a failed check always carries its diagnostics, at every show mode,
             // so a failing status can explain itself. Full mode also keeps the clean check.
@@ -1078,11 +1023,6 @@ fn status_message(ok: bool, entry_count: usize, lake: &Path, blockers: &StatusBl
             blockers.check_errors,
             plural(blockers.check_errors, "error", "errors")
         ));
-    }
-    if blockers.anchor_missing.unwrap_or(false) {
-        parts.push("anchor missing".to_owned());
-    } else if let Some(ripples) = blockers.anchor_ripples.filter(|ripples| *ripples > 0) {
-        parts.push(format!("{ripples} anchor {}", plural(ripples, "ripple", "ripples")));
     }
     let mist_blockers = blockers.mist_blocker_count();
     if mist_blockers > 0 {
@@ -1316,9 +1256,9 @@ fn move_staging_path(source: &Path) -> std::io::Result<PathBuf> {
     ))
 }
 
+/// Paths and settings a Tide report needs.
 struct TideContext {
-    anchor_path: PathBuf,
-    anchor_lake_path: PathBuf,
+    config_dir: PathBuf,
     settings: EntryDirectoryCheckSettings,
     lake_path: PathBuf,
 }
@@ -1327,127 +1267,33 @@ impl TideContext {
     fn load(config_path: &Path, lake_path: Option<&Path>) -> Result<Self, CommandError> {
         let config = SirnoConfig::from_file(config_path)?;
         Ok(Self {
-            anchor_path: AnchorFile::path_for_config(config_path),
-            anchor_lake_path: lake_path.map(Path::to_path_buf).unwrap_or(config.lake.path.clone()),
+            config_dir: config_parent(config_path),
             settings: entry_directory_check_settings(config_path, &config)?,
             lake_path: resolve_lake_path(lake_path, config_path, &config),
         })
     }
 
-    fn checked_report(&self, mode: CheckMode) -> Result<EntryDirectoryReport, CommandError> {
+    // sirno:witness:tide:begin
+    fn report(&self, since: Option<&str>) -> Result<TideReport, CommandError> {
         let mut settings = self.settings.clone();
-        if mode != CheckMode::Review {
-            settings.render = false;
-            settings.witness = None;
-        }
-        let report = EntryDirectory::new(&self.lake_path).check_with_settings(mode, &settings)?;
+        settings.render = false;
+        settings.witness = None;
+        let report =
+            EntryDirectory::new(&self.lake_path).check_with_settings(CheckMode::Edit, &settings)?;
         if report.has_errors() {
             return Err(EntryDirectoryError::InvalidEntryDirectory(self.lake_path.clone()).into());
         }
-        Ok(report)
-    }
-
-    fn anchor_from_report(
-        &self, report: &EntryDirectoryReport,
-    ) -> Result<AnchorFile, CommandError> {
         let structural = report.structural().with_tide_policies_from_entries(report.entries());
-        Ok(AnchorFile::from_report(&self.anchor_lake_path, report, &structural)?)
-    }
-
-    fn tide(&self) -> Result<Tide, CommandError> {
-        let report = self.checked_report(CheckMode::Edit)?;
-        let structural = report.structural().with_tide_policies_from_entries(report.entries());
-        let anchor = AnchorFile::from_file_if_exists(&self.anchor_path)?;
+        let worktree = GitWorktree::discover(&self.config_dir)?;
+        let anchor = worktree.resolve_anchor(since)?;
+        let anchor_lake = worktree.read_lake(&anchor, &self.lake_path, &self.settings)?;
         let anchor_snapshots =
-            anchor.as_ref().map(anchor_snapshots).transpose()?.unwrap_or_default();
-        let waterline = report
-            .entries()
-            .iter()
-            .map(TideEntrySnapshot::from_entry)
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Tide::from_snapshots(&anchor_snapshots, &waterline, &structural)?)
+            TideEntrySnapshot::from_lake(&anchor_lake.entries, &anchor_lake.artifacts)?;
+        let waterline = TideEntrySnapshot::from_lake(report.entries(), report.artifacts())?;
+        let tide = Tide::from_snapshots(&anchor_snapshots, &waterline, &structural)?;
+        Ok(TideReport { anchor, tide })
     }
-}
-
-fn anchor_snapshots(anchor: &AnchorFile) -> Result<Vec<TideEntrySnapshot>, CommandError> {
-    anchor
-        .entries
-        .iter()
-        .map(|(id, entry)| {
-            let id = EntryAddress::new(id.as_str())?;
-            Ok(TideEntrySnapshot::from_anchor_entry(id, entry)?)
-        })
-        .collect()
-}
-
-fn anchor_ripples(
-    anchor: &AnchorFile, current: &AnchorFile,
-) -> Result<Vec<AnchorRippleRecord>, CommandError> {
-    let mut ids = BTreeSet::new();
-    ids.extend(anchor.entries.keys().cloned());
-    ids.extend(current.entries.keys().cloned());
-
-    let mut ripples = Vec::new();
-    for id in ids {
-        let kind = match (anchor.entries.get(&id), current.entries.get(&id)) {
-            | (None, Some(_)) => Some(AnchorRippleKind::Added),
-            | (Some(_), None) => Some(AnchorRippleKind::Deleted),
-            | (Some(left), Some(right)) if left != right => Some(AnchorRippleKind::Changed),
-            | (Some(_), Some(_)) | (None, None) => None,
-        };
-        if let Some(kind) = kind {
-            ripples.push(AnchorRippleRecord { id: EntryAddress::new(id)?, kind });
-        }
-    }
-    Ok(ripples)
-}
-
-fn unanchored_ripples(current: &AnchorFile) -> Result<Vec<AnchorRippleRecord>, CommandError> {
-    current
-        .entries
-        .keys()
-        .map(|id| {
-            Ok(AnchorRippleRecord {
-                id: EntryAddress::new(id.as_str())?,
-                kind: AnchorRippleKind::Added,
-            })
-        })
-        .collect()
-}
-
-fn status_anchor_from_report(
-    context: &TideContext, report: &EntryDirectoryReport, include_ripples: bool,
-) -> Result<StatusAnchor, CommandError> {
-    let current = context.anchor_from_report(report)?;
-    let anchor = AnchorFile::from_file_if_exists(&context.anchor_path)?;
-    let (initialized, ripples) = match anchor {
-        | Some(anchor) => (true, anchor_ripples(&anchor, &current)?),
-        | None => (false, unanchored_ripples(&current)?),
-    };
-    let ripple_count = ripples.len();
-    let ok = initialized && ripple_count == 0;
-    Ok(StatusAnchor {
-        ok,
-        initialized,
-        anchor_path: display_path(&context.anchor_path),
-        lake_path: display_path(report.root()),
-        entry_count: report.entries().len(),
-        ripple_count,
-        ripples: if include_ripples { ripples } else { Vec::new() },
-        message: anchor_status_message(ok, initialized, current.entries.len(), ripple_count),
-    })
-}
-
-fn anchor_status_message(
-    ok: bool, initialized: bool, entry_count: usize, ripple_count: usize,
-) -> String {
-    if ok {
-        format!("anchor is current for {entry_count} entries")
-    } else if initialized {
-        format!("{ripple_count} anchor {}", plural(ripple_count, "ripple", "ripples"))
-    } else {
-        "anchor is not initialized; run `sirno anchor update`".to_owned()
-    }
+    // sirno:witness:tide:end
 }
 
 impl BundledSkillWrapper<'_> {
@@ -2454,44 +2300,46 @@ mod tests {
         assert!(quiet.contains("next: inspect diagnostics"));
     }
 
+    fn commit_all(root: &Path) {
+        for args in [
+            &["init", "--quiet", "--initial-branch=main"][..],
+            &["config", "user.email", "sirno@example.com"],
+            &["config", "user.name", "Sirno"],
+            &["config", "commit.gpgsign", "false"],
+            &["add", "-A"],
+            &["commit", "--quiet", "--allow-empty", "-m", "snapshot"],
+        ] {
+            let output =
+                std::process::Command::new("git").arg("-C").arg(root).args(args).output().unwrap();
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        }
+    }
+
     // sirno:witness:project-status-commands:begin
     #[test]
-    fn status_explains_missing_and_changed_baselines_at_every_detail_level() {
+    fn status_is_clean_for_a_valid_lake_at_every_detail_level() {
         use crate::surface::dto::StatusMode;
         use crate::surface::output::format_status_result;
 
         let (_temp, context) = initialized_context();
         for show in [StatusMode::Summary, StatusMode::Normal, StatusMode::Full] {
             let result = context.status(StatusRequest::new(show, CheckMode::Review)).unwrap();
-            assert!(!result.ok);
+            assert!(result.ok);
             for quiet in [false, true] {
                 let rendered = format_status_result(&result, quiet);
-                assert!(rendered.contains("status has blockers: anchor missing"), "{rendered}");
-                assert!(rendered.contains("`sirno anchor update`"), "{rendered}");
+                assert!(rendered.contains("status clean:"), "{rendered}");
+                assert!(!rendered.contains("next:"), "{rendered}");
             }
         }
 
-        context.mist_render(None, false).unwrap();
-        context.anchor_update().unwrap();
-        let clean = context.status(StatusRequest::summary()).unwrap();
-        assert!(clean.ok);
-        let rendered = format_status_result(&clean, false);
-        assert!(rendered.contains("status clean:"), "{rendered}");
-        assert!(!rendered.contains("next:"), "{rendered}");
-
         create_alpha_entry(&context);
-        context.mist_render(None, false).unwrap();
-        let changed = context.status(StatusRequest::summary()).unwrap();
-        assert!(!changed.ok);
-        let rendered = format_status_result(&changed, true);
-        assert!(rendered.contains("1 anchor ripple"), "{rendered}");
-        assert!(rendered.contains("`sirno anchor update`"), "{rendered}");
+        assert!(context.status(StatusRequest::summary()).unwrap().ok);
     }
+    // sirno:witness:project-status-commands:end
 
+    // sirno:witness:tide:begin
     #[test]
-    fn summary_status_lists_tide_without_blocking_anchor_update() {
-        use crate::surface::output::format_status_result;
-
+    fn tide_lists_neighbors_of_changes_since_anchor() {
         let (temp, context) = initialized_context();
         fs::write(
             temp.path().join("lake/depends.md"),
@@ -2510,40 +2358,30 @@ mod tests {
                 body: None,
             })
             .unwrap();
-        context.mist_render(None, false).unwrap();
-        context.anchor_update().unwrap();
+        commit_all(temp.path());
         let alpha = temp.path().join("lake/alpha.md");
         let source = fs::read_to_string(&alpha).unwrap();
-        fs::write(alpha, format!("{source}\nChanged design.\n")).unwrap();
-        context.mist_render(None, false).unwrap();
+        fs::write(&alpha, format!("{source}\nChanged design.\n")).unwrap();
 
-        let result = context.status(StatusRequest::summary()).unwrap();
-        assert!(!result.ok);
-        assert!(result.tide.is_none());
-        let rendered = format_status_result(&result, true);
-        assert!(!rendered.contains("tide workitem"), "{rendered}");
-        assert!(rendered.contains("1 anchor ripple"), "{rendered}");
-        assert!(rendered.contains("`sirno tide status`"), "{rendered}");
-        assert!(rendered.contains("`sirno anchor update`"), "{rendered}");
-
-        let normal = context
-            .status(StatusRequest::new(crate::surface::StatusMode::Normal, CheckMode::Review))
-            .unwrap();
-        assert_eq!(normal.tide.as_ref().map(|tide| tide.workitems), Some(1));
-        assert_eq!(context.tide_review_entries().unwrap(), [EntryAddress::new("beta").unwrap()]);
-
-        context.anchor_update().unwrap();
+        let report = context.tide_report(None).unwrap();
+        assert!(matches!(report.anchor, crate::Anchor::Head { .. }));
+        assert_eq!(report.tide.review_entries(), [EntryAddress::new("beta").unwrap()]);
         assert!(context.status(StatusRequest::summary()).unwrap().ok);
-        assert!(context.tide_statuses().unwrap().is_empty());
-    }
 
+        commit_all(temp.path());
+        assert!(context.tide_report(None).unwrap().tide.statuses().is_empty());
+        let since = context.tide_report(Some("HEAD~1")).unwrap();
+        assert_eq!(since.tide.review_entries(), [EntryAddress::new("beta").unwrap()]);
+    }
+    // sirno:witness:tide:end
+
+    // sirno:witness:project-status-commands:begin
     #[test]
     fn summary_status_explains_projection_changes() {
         use crate::surface::output::format_status_result;
 
         let (temp, context) = initialized_context();
         context.mist_render(None, false).unwrap();
-        context.anchor_update().unwrap();
         let projected = temp.path().join(crate::DEFAULT_MIST_PROJECTION_PATH).join("name.md");
         let source = fs::read_to_string(&projected).unwrap();
         fs::write(projected, format!("{source}\nChanged design.\n")).unwrap();
@@ -2555,7 +2393,6 @@ mod tests {
         let rendered = format_status_result(&result, true);
         assert!(rendered.contains("1 mist blocker"), "{rendered}");
         assert!(rendered.contains("`sirno mist status`"), "{rendered}");
-        assert!(!rendered.contains("`sirno anchor update`"), "{rendered}");
     }
     // sirno:witness:project-status-commands:end
 
