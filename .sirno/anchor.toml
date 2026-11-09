@@ -109,6 +109,27 @@ belongs = ["project-config"]
 prerequisite = ["project-config"]
 refines = ["project-config"]
 
+[entries.core-primitives]
+fingerprint = "sha256:21bda4b36eb4279bebd6fc53c8a366ece2dd23969dd4fa537385486638470657"
+belongs = [
+    "sirno",
+    "lake-review",
+]
+prerequisite = [
+    "structural",
+    "witness",
+    "anchor",
+    "query",
+    "tide",
+    "structural-check",
+    "mist",
+    "generated-footer",
+    "crystallization",
+    "meta-registry",
+    "observer",
+    "entry-retirement",
+]
+
 [entries.crystallization]
 fingerprint = "sha256:15a4eb9d241cf5ba463cde46d57a09844a58d1afae506300af446c30fd33cc1b"
 belongs = ["upstream"]
