@@ -48,8 +48,8 @@ The skill carries the detailed Rust standards.
 ## Version Control
 
 This project uses git. Use git to operate.
-Commits are GPG-signed. If signing fails because a sandbox blocks `~/.gnupg`,
-rerun `git commit` outside the sandbox rather than disabling signing.
+Commits are GPG-signed, and the sandbox blocks the `~/.gnupg` access that signing needs.
+Run `git commit` outside the sandbox on the first attempt; never disable signing.
 
 ### Commit Message Convention
 
