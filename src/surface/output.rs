@@ -935,7 +935,8 @@ mod tests {
 
     #[test]
     fn command_error_omits_help_line_when_no_hint_is_known() {
-        let error = CommandError::TerminalUi(std::io::Error::from(std::io::ErrorKind::BrokenPipe));
+        let error =
+            CommandError::InteractiveInit(std::io::Error::from(std::io::ErrorKind::BrokenPipe));
         let rendered = format_command_error(&error);
         assert!(!rendered.contains("help:"), "{rendered}");
     }

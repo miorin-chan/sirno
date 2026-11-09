@@ -102,9 +102,9 @@ pub enum CommandError {
     /// The config utility only inspects the config file.
     #[error("`--lake-path` cannot be used with `sirno util config`")]
     ConfigRejectsLakePath,
-    /// The terminal UI failed.
-    #[error("terminal UI failed")]
-    TerminalUi(#[source] std::io::Error),
+    /// A command named an entry that is not one of the common entry defaults.
+    #[error("`{0}` is not a common default entry")]
+    UnknownDefaultEntry(String),
     /// The interactive init prompt failed while reading or writing the terminal.
     #[error("interactive init prompt failed")]
     InteractiveInit(#[source] std::io::Error),

@@ -1,9 +1,6 @@
 //! CLI grammar and terminal dispatch for the shared command surface.
 
-mod config;
 mod entry;
-mod skills;
-mod tui;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -772,11 +769,11 @@ impl From<CompletionShell> for Shell {
 #[derive(Debug, Subcommand)]
 enum UtilCommand {
     // sirno:witness:utility-commands:begin
-    /// Maintain Sirno.toml comments and sections.
+    /// Maintain Sirno.toml comments.
     Config {
         /// Config utility command.
         #[command(subcommand)]
-        command: Option<ConfigUtilityCommand>,
+        command: ConfigUtilityCommand,
     },
     // sirno:witness:utility-commands:end
     // sirno:witness:utility-commands:begin
@@ -784,7 +781,7 @@ enum UtilCommand {
     Entry {
         /// Entry utility command.
         #[command(subcommand)]
-        command: Option<EntryUtilityCommand>,
+        command: EntryUtilityCommand,
     },
     // sirno:witness:utility-commands:end
     /// Generate a shell completion script.
@@ -798,7 +795,7 @@ enum UtilCommand {
     Skills {
         /// Skill wrapper command.
         #[command(subcommand)]
-        command: Option<SkillCommand>,
+        command: SkillCommand,
     },
     // sirno:witness:utility-commands:end
     // sirno:witness:utility-commands:begin
@@ -811,8 +808,6 @@ enum UtilCommand {
 /// Supported config utility commands.
 #[derive(Debug, Subcommand)]
 enum ConfigUtilityCommand {
-    /// Open the interactive Sirno.toml maintenance UI.
-    Tui,
     /// Print missing canonical comments without writing the file.
     Check,
     /// Rewrite Sirno.toml with canonical comments when comments are missing.
@@ -824,8 +819,14 @@ enum ConfigUtilityCommand {
 // sirno:witness:utility-commands:begin
 #[derive(Debug, Subcommand)]
 enum EntryUtilityCommand {
-    /// Open the interactive entry default maintenance UI.
-    Tui,
+    /// List common default entries and whether the lake has them.
+    List,
+    /// Create missing default entries; omit addresses to create every missing default.
+    Init {
+        /// Default entry addresses to create.
+        #[arg(value_name = "ENTRY_ADDRESS")]
+        ids: Vec<String>,
+    },
 }
 // sirno:witness:utility-commands:end
 
@@ -833,8 +834,6 @@ enum EntryUtilityCommand {
 // sirno:witness:utility-commands:begin
 #[derive(Debug, Subcommand)]
 enum SkillCommand {
-    /// Open the interactive skill wrapper maintenance UI.
-    Tui(SkillCommandArgs),
     /// Install bundled wrappers into `.agents/skills/sirno-*`.
     Init(SkillCommandArgs),
     /// Check installed wrappers against bundled wrappers.
@@ -843,12 +842,6 @@ enum SkillCommand {
     List(SkillCommandArgs),
 }
 // sirno:witness:utility-commands:end
-
-impl Default for SkillCommand {
-    fn default() -> Self {
-        Self::Tui(SkillCommandArgs { claude_skills: false })
-    }
-}
 
 /// Options shared by skill wrapper utility commands.
 #[derive(Debug, Args)]
@@ -2066,11 +2059,9 @@ impl UtilCommand {
                 if lake_path.is_some() {
                     return Err(CommandError::ConfigRejectsLakePath);
                 }
-                command.unwrap_or(ConfigUtilityCommand::Tui).run(config_path)
+                command.run(config_path)
             }
-            | UtilCommand::Entry { command } => {
-                command.unwrap_or(EntryUtilityCommand::Tui).run(config_path, lake_path)
-            }
+            | UtilCommand::Entry { command } => command.run(config_path, lake_path),
             | UtilCommand::Completion { shell } => {
                 let shell = Shell::from(shell);
                 let mut command = Cli::command();
@@ -2082,7 +2073,7 @@ impl UtilCommand {
                 if lake_path.is_some() {
                     return Err(CommandError::SkillsRejectsLakePath);
                 }
-                command.unwrap_or_default().run(config_path)
+                command.run(config_path)
             }
             | UtilCommand::Mcp => {
                 if lake_path.is_some() {
@@ -2105,7 +2096,6 @@ impl ConfigUtilityCommand {
     fn run(self, config_path: &Path) -> Result<ExitCode, CommandError> {
         let context = SurfaceContext::new(config_path.to_path_buf());
         match self {
-            | ConfigUtilityCommand::Tui => config::run(config_path),
             | ConfigUtilityCommand::Check => {
                 let result = context.config_comments_check()?;
                 print_config_comment_result(&result);
@@ -2122,8 +2112,10 @@ impl ConfigUtilityCommand {
 
 impl EntryUtilityCommand {
     fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
+        let defaults = entry::EntryDefaults::load(config_path, lake_path)?;
         match self {
-            | EntryUtilityCommand::Tui => entry::run(config_path, lake_path),
+            | EntryUtilityCommand::List => Ok(defaults.list()),
+            | EntryUtilityCommand::Init { ids } => defaults.init(&ids),
         }
     }
 }
@@ -2132,9 +2124,6 @@ impl SkillCommand {
     fn run(self, config_path: &Path) -> Result<ExitCode, CommandError> {
         let context = SurfaceContext::new(config_path.to_path_buf());
         let result = match self {
-            | SkillCommand::Tui(args) => {
-                return skills::run(config_path, args.claude_skills);
-            }
             | SkillCommand::Init(args) => {
                 context.skill_wrappers_init_with_claude(args.claude_skills)?
             }

@@ -1,23 +1,16 @@
-//! Terminal UI for common entry defaults.
+//! Common entry defaults for the `sirno util entry` commands.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 
-use ratatui::Frame;
-use ratatui::layout::Constraint;
-use ratatui::widgets::{Cell, Row, Table};
-
 use crate::entry::{DESC_FIELD, NAME_FIELD};
-use crate::surface::cli::tui::{
-    TuiApp, TuiFlow, TuiKey, TuiSelection, handle_table_key, header_style, key_help, panel_block,
-    render_key_footer, render_selectable_table, run_terminal_ui, run_tui_app, table_footer_areas,
-};
 use crate::surface::context::resolve_lake_directory;
 use crate::surface::error::CommandError;
+use crate::surface::output::{OutputStyle, format_human_table_semantic_with_width};
 use crate::{
-    CheckMode, Entry, EntryAddress, EntryDirectory, EntryDirectoryCheckSettings, EntryMetaType,
-    EntryMetadata, StructuralRippleSettings, StructuralSettings, StructuralTideSettings,
+    CheckMode, Entry, EntryAddress, EntryDirectory, EntryMetaType, EntryMetadata,
+    StructuralRippleSettings, StructuralSettings, StructuralTideSettings,
 };
 
 const CATEGORY_FIELD: &str = "category";
@@ -119,160 +112,84 @@ const DEFAULT_ENTRIES: [DefaultEntrySpec; 10] = [
 ];
 // sirno:witness:utility-commands:end
 
-/// Run the interactive entry-default maintenance UI.
-pub(crate) fn run(config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
-    run_terminal_ui(|terminal| {
-        let mut app =
-            EntryDefaultsTui::load(config_path.to_path_buf(), lake_path.map(Path::to_path_buf))?;
-        run_tui_app(terminal, &mut app)
-    })
-}
-
+/// Common entry defaults resolved against the active lake.
+///
+/// Invariant: `rows` follows `DEFAULT_ENTRIES` order,
+/// and `structural` is the relation set discovered in `lake_path`.
 #[derive(Debug)]
-struct EntryDefaultsTui {
-    config_path: PathBuf,
-    lake_override: Option<PathBuf>,
-    lake_path: PathBuf,
-    settings: EntryDirectoryCheckSettings,
+pub(crate) struct EntryDefaults {
+    lake_path: std::path::PathBuf,
     structural: StructuralSettings,
     rows: Vec<EntryDefaultRow>,
-    selection: TuiSelection,
-    message: String,
 }
 
-impl EntryDefaultsTui {
-    fn load(config_path: PathBuf, lake_override: Option<PathBuf>) -> Result<Self, CommandError> {
-        let mut app = Self {
-            config_path,
-            lake_override,
-            lake_path: PathBuf::new(),
-            settings: EntryDirectoryCheckSettings::default(),
-            structural: StructuralSettings::default(),
-            rows: Vec::new(),
-            selection: TuiSelection::default(),
-            message: String::new(),
-        };
-        app.reload(key_help(&["i inserts selected", "a inserts all missing"]))?;
-        Ok(app)
-    }
-
-    fn reload(&mut self, action: String) -> Result<(), CommandError> {
-        let selected_id = self.rows.get(self.selection.selected()).map(|row| row.spec.id);
-        let (lake_path, settings) =
-            resolve_lake_directory(self.lake_override.as_deref(), &self.config_path)?;
+impl EntryDefaults {
+    /// Load default-entry status from the active lake.
+    pub(crate) fn load(config_path: &Path, lake_path: Option<&Path>) -> Result<Self, CommandError> {
+        let (lake_path, settings) = resolve_lake_directory(lake_path, config_path)?;
         let report =
-            EntryDirectory::new(&lake_path).check_with_settings(CheckMode::Review, &settings)?;
+            EntryDirectory::new(&lake_path).check_with_settings(CheckMode::Edit, &settings)?;
         let structural = report.structural().clone();
-        self.rows = default_entry_rows(report.entries(), &structural);
-        self.selection.set(
-            selected_id
-                .and_then(|id| self.rows.iter().position(|row| row.spec.id == id))
-                .unwrap_or(0),
-        );
-        self.lake_path = lake_path;
-        self.settings = settings;
-        self.structural = structural;
-        self.message = format!("{action}; {}", review_check_summary(&report));
-        Ok(())
+        let rows = default_entry_rows(report.entries(), &structural);
+        Ok(Self { lake_path, structural, rows })
     }
 
-    fn insert_selected(&mut self) -> Result<(), CommandError> {
-        let row = self.rows[self.selection.selected()].clone();
-        match row.status {
-            | EntryDefaultStatus::Missing => {
-                self.create_default(row.spec)?;
-                self.reload(format!("inserted {}", row.spec.id))
-            }
-            | EntryDefaultStatus::Present => {
-                self.message = format!("{} is already present", row.spec.id);
-                Ok(())
-            }
-            | EntryDefaultStatus::NeedsCategoryMarker => {
-                self.message = format!("{} is present but needs category: category", row.spec.id);
-                Ok(())
-            }
-        }
-    }
-
-    fn insert_all_missing(&mut self) -> Result<(), CommandError> {
-        let missing = self
+    /// Print each default entry with its status and the structural links it would write.
+    pub(crate) fn list(&self) -> ExitCode {
+        let rows = self
             .rows
             .iter()
-            .filter(|row| row.status == EntryDefaultStatus::Missing)
-            .map(|row| row.spec)
+            .map(|row| {
+                vec![
+                    row.spec.id.to_owned(),
+                    row.status.label().to_owned(),
+                    row.default_fields.clone(),
+                    row.spec.desc.to_owned(),
+                ]
+            })
             .collect::<Vec<_>>();
-        if missing.is_empty() {
-            self.message = "all default entries are already present".to_owned();
-            return Ok(());
-        }
-        for spec in &missing {
-            self.create_default(spec)?;
-        }
-        self.reload(format!("inserted {} default entries", missing.len()))
+        print!(
+            "{}",
+            format_human_table_semantic_with_width(
+                vec![
+                    "entry".to_owned(),
+                    "status".to_owned(),
+                    "default fields".to_owned(),
+                    "description".to_owned(),
+                ],
+                rows,
+                None,
+                OutputStyle::Styled,
+            )
+        );
+        let missing =
+            self.rows.iter().filter(|row| row.status == EntryDefaultStatus::Missing).count();
+        println!("{missing} of {} default entries are missing", self.rows.len());
+        ExitCode::SUCCESS
     }
 
-    fn create_default(&self, spec: &DefaultEntrySpec) -> Result<(), CommandError> {
-        let entry = spec.entry(&self.structural)?;
-        EntryDirectory::new(&self.lake_path).create_entry(&entry)?;
-        Ok(())
-    }
-
-    fn render(&self, frame: &mut Frame<'_>) {
-        let areas = table_footer_areas(frame, 3);
-
-        let header =
-            Row::new(["Entry", "Status", "Default Fields", "Description"]).style(header_style());
-        let rows = self.rows.iter().map(|row| {
-            Row::new([
-                Cell::from(row.spec.id),
-                Cell::from(row.status.label()),
-                Cell::from(row.default_fields.as_str()),
-                Cell::from(row.spec.desc),
-            ])
-        });
-        let table = Table::new(
-            rows,
-            [
-                Constraint::Length(22),
-                Constraint::Length(18),
-                Constraint::Length(30),
-                Constraint::Min(24),
-            ],
-        )
-        .header(header)
-        .block(panel_block("Entry Defaults"));
-        render_selectable_table(frame, areas.table, table, self.selection);
-        render_key_footer(frame, areas.footer, self.message.as_str(), false);
-    }
-}
-
-impl TuiApp for EntryDefaultsTui {
-    fn render(&self, frame: &mut Frame<'_>) {
-        EntryDefaultsTui::render(self, frame);
-    }
-
-    fn handle_key(&mut self, key: TuiKey) -> Result<TuiFlow, CommandError> {
-        if let Some(flow) = handle_table_key(&mut self.selection, self.rows.len(), key) {
-            return Ok(flow);
-        }
-        match key {
-            // sirno:witness:utility-commands:begin
-            | TuiKey::Char('i') => {
-                self.insert_selected()?;
-                Ok(TuiFlow::Continue)
+    /// Create the selected missing default entries, or every missing one when `ids` is empty.
+    ///
+    /// Present entries are left untouched.
+    pub(crate) fn init(&self, ids: &[String]) -> Result<ExitCode, CommandError> {
+        for id in ids {
+            if !self.rows.iter().any(|row| row.spec.id == id) {
+                return Err(CommandError::UnknownDefaultEntry(id.clone()));
             }
-            | TuiKey::Char('a') => {
-                self.insert_all_missing()?;
-                Ok(TuiFlow::Continue)
-            }
-            // sirno:witness:utility-commands:end
-            | TuiKey::Quit
-            | TuiKey::Next
-            | TuiKey::Prev
-            | TuiKey::Tab
-            | TuiKey::Char(_)
-            | TuiKey::Other => Ok(TuiFlow::Continue),
         }
+        let selected = self
+            .rows
+            .iter()
+            .filter(|row| ids.is_empty() || ids.iter().any(|id| id == row.spec.id))
+            .filter(|row| row.status == EntryDefaultStatus::Missing)
+            .collect::<Vec<_>>();
+        let directory = EntryDirectory::new(&self.lake_path);
+        for row in &selected {
+            let path = directory.create_entry(&row.spec.entry(&self.structural)?)?;
+            println!("{}", path.display());
+        }
+        println!("inserted {} default entries", selected.len());
+        Ok(ExitCode::SUCCESS)
     }
 }
 
@@ -408,18 +325,6 @@ fn entry_address(raw: &str) -> EntryAddress {
         .unwrap_or_else(|error| panic!("invalid built-in entry address `{raw}`: {error}"))
 }
 
-fn review_check_summary(report: &crate::EntryDirectoryReport) -> String {
-    let diagnostics =
-        report.file_diagnostics().len() + report.structural_report().diagnostics().len();
-    if report.has_errors() {
-        format!("review check: errors ({diagnostics} diagnostics)")
-    } else if report.is_clean() {
-        "review check: ok".to_owned()
-    } else {
-        format!("review check: warnings ({diagnostics} diagnostics)")
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -471,6 +376,26 @@ mod tests {
 
         assert_eq!(name.metadata.meta.entry_type, Some(EntryMetaType::Intrinsic));
         assert_eq!(desc.metadata.meta.entry_type, Some(EntryMetaType::Intrinsic));
+    }
+
+    #[test]
+    fn init_creates_only_missing_selected_defaults() {
+        let temp = tempfile::tempdir().unwrap();
+        let lake = temp.path().join("lake");
+        EntryDirectory::new(&lake).init().unwrap();
+        let config_path = temp.path().join("Sirno.toml");
+
+        let defaults = EntryDefaults::load(&config_path, Some(&lake)).unwrap();
+        let error = defaults.init(&["bogus".to_owned()]).unwrap_err();
+        assert!(matches!(error, CommandError::UnknownDefaultEntry(id) if id == "bogus"));
+
+        defaults.init(&["structural".to_owned(), "concept".to_owned()]).unwrap();
+        assert!(lake.join("structural.md").exists());
+        assert!(!lake.join("belongs.md").exists());
+
+        EntryDefaults::load(&config_path, Some(&lake)).unwrap().init(&[]).unwrap();
+        let reloaded = EntryDefaults::load(&config_path, Some(&lake)).unwrap();
+        assert!(reloaded.rows.iter().all(|row| row.status != EntryDefaultStatus::Missing));
     }
 
     #[test]

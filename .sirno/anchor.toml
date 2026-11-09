@@ -930,7 +930,7 @@ prerequisite = [
 ]
 
 [entries.utility-commands]
-fingerprint = "sha256:937c2c5de5104202fe8fa9118545a0bbf9312be28798313bc8a301c249324525"
+fingerprint = "sha256:35e288ea1e5347b31bc4294d1ef6107631fe13d7e5abdbfbdb6c727da9ba7ad1"
 belongs = ["project-config"]
 prerequisite = ["project-config"]
 refines = ["command-families"]

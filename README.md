@@ -226,7 +226,7 @@ then [.sirno/lake/methodology.md](.sirno/lake/methodology.md) for its working me
 <!-- sirno:witness:readme:begin -->
 ## Status
 
-Sirno provides a Rust library, CLI, MCP tools, and terminal interfaces.
+Sirno provides a Rust library, CLI, and MCP tools.
 Its implemented core covers Markdown entry storage, querying, structural checks,
 witness lookup through `mosaika`, editable mist projections, Anchor baselines, and Tide review reports.
 The lake contains the detailed contracts for those operations and the broader command surface.
