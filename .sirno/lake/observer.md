@@ -1,5 +1,5 @@
 ---
-desc: The proposed first-class mechanism that watches lake and repository state and reports findings about entries.
+desc: The proposed model that reports entry changes through Tide and entry state through checks.
 name: Observer
 category:
   - concept
@@ -10,184 +10,128 @@ prerequisite:
   - anchor-file
   - ripple
   - tide
-  - tide-workitem
   - structural-check
-  - structural-edge-policy
-  - meta-type
-  - query
+  - category
   - witness
-  - transform
+  - diagnostics
 ---
 
-An *observer* is a declared rule that watches part of the *lake* or *repository*
-and reports findings about *entries*.
-This proposal makes observation the one mechanism behind review obligations, structural checks,
-and *entry retirement*.
-Tide becomes the first declared observer on top of a built-in review core.
+An *observer* is a rule that reads *lake* or *repository* state and reports about *entries*.
+This proposal gives every observer one of two channels, chosen by what it reads:
 
-## Change And State
-
-Observation reads one of two inputs:
-
-| Kind | Reads | Findings | Example today |
-|---|---|---|---|
-| Change observation | The accepted baseline and the current state | Notices | *Tide workitems* |
-| State observation | The current state only | Updates and retirements | Dangling structural link targets |
-
-A change finding is tied to the fingerprint of the change that caused it.
-A reviewer can acknowledge it, and it reopens when that change moves again.
-A state finding has no change to tie an acknowledgment to, so only an edit clears it.
-
-## Outcomes
-
-| Outcome | Meaning | Edit mode | Review mode | Exit |
+| Channel | Reads | Reports | Blocks | Home |
 |---|---|---|---|---|
-| Notice | A watched subject changed. | Open item | Blocks acceptance | Acknowledgment or an edit. |
-| Update | A watched subject contradicts the *entry*. | Warning | Error | The *entry* or *repository* changes. |
-| Retire | The *entry* has no reason to exist. | Warning | Error | Deletion, or the reason returns. |
+| Change observation | Anchor and the waterline | *Entries* to review | Never | *Tide* |
+| State observation | The waterline and the *repository* | *Diagnostics* | Review mode | *Structural checks* |
 
-A notice asks whether a claim still holds, which takes a reviewer's judgment.
-A notice whose subject also changed in the same edit may be inferred as reviewed.
-Update and retire findings are facts Sirno can observe, so only an edit clears them.
-No outcome depends on a deadline or a renewal.
+A change asks a reader whether a claim still holds, so its report is advice.
+A state fact is something Sirno can see, so its diagnostic follows the check boundary.
+Neither channel stores findings, acknowledgments, or waivers.
+An edit clears a diagnostic,
+and Anchor update starts the next Tide report from the accepted waterline.
+*Tide* explains why a stored review obligation does not scale.
 
-## Built-In Core
+## Change Observation
 
-The core holds what every observer must agree on and what keeps observation binding:
+*Tide* is the change channel.
+Each relation entry is a change observer:
+its `meta.ripple` lists choose which neighbors of a *ripple* Tide lists.
 
-1. **Well-formedness.**
-   Parsing, *entry addresses*, metadata shape, and *witness* delimiters stay hard errors.
-   Observation needs a valid view of the *lake* before it can start.
-2. **One view and one baseline.**
-   The view covers *entries*, *entry artifacts*, and *witness* regions.
-   Anchor fingerprints every subject an observer reads.
-3. **Fixed outcome rules.**
-   An observer chooses an outcome, not the rules of that outcome.
-   A declared softer outcome would let retained content leave review.
-4. **One review record and one gate.**
-   Acknowledged notices from every observer share one record.
-   Acceptance requires no open notice and no update or retire finding.
-5. **Grounding.**
-   The grounding observer always runs.
-   *Entry retirement* defines what it watches.
+This proposal adds evidence as a second change source.
+Anchor stores an evidence fingerprint for each *entry* that *witness* blocks name.
+The fingerprint hashes every *witness* block for that *entry*,
+ordered by file path and position,
+over each path and block body with normalized line endings.
+It sits beside `artifact_fingerprint` in the entry record:
 
-The gate gives every accepted baseline one invariant:
-it has no open notice, no contradiction, and no ungrounded *entry*.
+```toml
+[entries.tide]
+fingerprint = "sha256:..."
+evidence_fingerprint = "sha256:..."
+```
 
-## Declared Observers
+An *evidence ripple* exists when that fingerprint differs between Anchor and the waterline.
+Evidence reaches the report in both *transform* directions:
 
-A declared observer is an *entry*.
-One candidate shape gives it three parts:
+| Direction | Cause | Tide lists |
+|---|---|---|
+| Internalize | An evidence ripple | The *entry* itself, because the code behind its claim moved. |
+| Actualize | An entry ripple | The changed *entry*'s current *witness* locations. |
 
-- a selector that names the watched *entries*, using the *query* selector;
-- a predicate from a small built-in set,
-  such as `changed`, `neighbor-changed`, `evidence-changed`, `witnessed`, `unwitnessed`, and `target-missing`;
-- an outcome: notice, update, or retire.
+Evidence ripples do not propagate along relation edges.
+*Tide workitems* keep the tuple `(ripple, field, direction, neighbor)`,
+so every listed subject stays an *entry*.
 
-Lifecycle rules are declared rather than built in.
-Categories such as `proposal`, `implemented`, and `deprecated` are project vocabulary,
-so a rule such as "a witnessed proposal needs an update" belongs to the project.
-Observers are *entries*, so changing an observer is a *ripple* that Tide reviews.
+## State Observation
 
-## Tide As An Observer
+*Structural checks* are the state channel.
+State observers report *diagnostics* with stable codes.
+A diagnostic is a warning in edit mode and an error in review mode,
+unless its code is fixed as a warning in both modes.
 
-Tide splits along the core boundary:
+Built-in state observers always run:
 
-| Tide part | Home |
+- **Well-formedness.**
+  Parsing, *entry addresses*, and metadata shape.
+  A failure stops observation, because no observer can read a malformed *lake*.
+- **Structure.**
+  Structural link targets, relation and intrinsic field names, and category markers.
+- **Witness integrity.**
+  *Witness* blocks that name missing *entries*, and unmatched delimiters.
+- **Grounding.**
+  An *entry* with no ground gets a retirement diagnostic.
+  *Entry retirement* defines grounds.
+
+Declared state observers are category rules.
+A category *entry* lists rules its members must satisfy in `meta.check`:
+
+```yaml
+# implemented.md
+meta.check: ["witnessed"]
+```
+
+```yaml
+# proposal.md
+meta.check: ["unwitnessed"]
+```
+
+| Rule | A member satisfies it when |
 |---|---|
-| Anchor baseline | Core, widened to every observed subject. |
-| *Ripple* detection and fingerprints | Core, widened from *entries* to *witness* regions. |
-| Propagation along relation edges | The structural observer, configured by `meta.ripple` on relation entries. |
-| Notice acknowledgment and inference | A new core review record, shared by every observer. |
-| Anchor update acceptance | Core gate, shared by every finding. |
-| `sirno tide status` and its MCP tool | A review surface over all findings. |
+| `witnessed` | At least one *witness* block names it. |
+| `unwitnessed` | No *witness* block names it. |
 
-The *tide workitem* tuple `(ripple, field, direction, neighbor)` shows the seam.
-`field` and `direction` are settings of the structural observer.
-A general finding is identified by `(observer, cause, subject)`
-and tied to the fingerprint of its cause.
+A member that breaks a rule gets a diagnostic naming the category and the rule.
+`meta.check` is valid only on *entries* categorized by `category`.
+The rule set grows only when a project rule needs another rule.
 
-Structural checks split the same way.
-Dangling targets and unmarked category targets are state observations with an update outcome,
-reported as *diagnostics*.
-Parse and address failures stay in the well-formedness layer.
-
-## Evidence Observation
-
-Anchor fingerprints *entries* and their artifact trees, but not *witness* regions.
-A code change inside a *witness* region reaches no *entry* today,
-so an *entry* can keep describing behavior its code no longer has.
-
-With *witness* regions in the baseline,
-evidence observation can run in both *transform* directions:
-
-- A changed region gives its *entry* a notice, which is the internalize direction.
-- A changed *entry* gives its *witness* regions a notice, which is the actualize direction.
-
-The actualize direction needs findings whose subject is a *repository* region rather than an *entry*.
+Category rules mirror relation policy:
+the *entry* that defines a term owns the rules about that term.
+Lifecycle vocabulary such as `proposal` and `implemented` stays project-defined.
+Changing a rule is an edit to one *entry*,
+so Tide lists the rule's neighbors like any other *ripple*.
 
 ## Open Design Space
 
 Each question has more than one defensible answer.
 The options are candidates, not a ranking.
 
-Declaration:
-
-- How is an observer declared?
-  - An *entry* with `meta.type: "observer"` and selector, predicate, and outcome fields.
-  - Policy fields on the *entries* it concerns, as `meta.ripple` sits on relation entries.
-  - Both: policy fields for common rules and observer *entries* for the rest.
-- How large is the built-in predicate set?
-  - Minimal: the predicates that Tide and structural checks need.
-  - Broad enough to express common project lifecycle rules.
-- How does review present a changed observer?
-  - Like any changed *entry*.
-  - With the findings the change adds and removes.
-
-Outcomes:
-
-- Is there a hint level that never blocks?
-  - No: every finding is a notice, an update, or a retirement.
-  - Yes, for advice such as list-valued metadata without a relation *entry*.
-- Can a state finding be waived?
-  - No: only an edit clears it.
-  - Yes, against the subject's fingerprint, so the waiver reopens when the subject changes.
-
-Change observation:
-
-- Which side does a change observer read?
-  - Each observer declares the waterline, Anchor, or both, as `meta.ripple.lake` and `meta.ripple.anchor` do.
-  - The core always reads both sides.
-- Do waves stay in the model?
-  - Yes, as the unit of propagation from one cause.
-  - No, only as a display grouping by cause.
-
-Evidence:
-
-- What identifies a *witness* region in Anchor?
-  - *Entry address* and content.
-  - *Entry address*, file path, and content.
-- How precise is the evidence fingerprint?
-  - Exact bytes.
-  - Whitespace-normalized text.
-- Which *entries* receive an internalize notice?
-  - The owning *entry* only.
-  - The owning *entry* and its structural neighbors.
-- Which directions run by default?
-  - Internalize only.
-  - Both directions.
-
-Naming:
-
-- What does the name Tide cover?
-  - The whole review record.
-  - Only the structural observer.
+- How does Tide present evidence ripples?
+  - A separate list of *entries* whose evidence changed.
+  - Merged with entry ripples, marked by cause.
+- Do category rules apply to glacier *entries*?
+  - Yes, like every other check.
+  - As warnings only, because the upstream *lake* owns those *entries*.
+- Which rules may `meta.check` name beyond `witnessed` and `unwitnessed`?
+  - None until a project rule needs one.
+  - Structural rules, such as requiring a `belongs` target.
 
 ## Self-Application
 
 This *entry* is transitional.
-It amends `anchor-file`, `ripple`, `tide`, `tide-workitem`,
-`structural-check`, `structural-edge-policy`, and `meta-type`.
+It amends `anchor-file`, `ripple`, `tide`, `structural-check`, and `category`,
+and it builds on `witness` and `diagnostics`.
 It lists them as prerequisites,
-so a change to any of them gives this *entry* a Tide notice today.
-It should leave the *lake* once its design lands in the *entries* it amends.
+so a change to any of them puts this *entry* in the Tide report today.
+Once `proposal` declares `meta.check: ["unwitnessed"]`,
+the first *witness* of this design flags this *entry* for folding into the *entries* it amends.
+It should leave the *lake* once its design lands there.

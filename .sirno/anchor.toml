@@ -222,7 +222,7 @@ prerequisite = [
 ]
 
 [entries.entry-retirement]
-fingerprint = "sha256:77e46f7f2dca20c78e72fbe0317e1bdbf757b29a8de874d52dd709a91e488c3e"
+fingerprint = "sha256:f90ce33ec249ef6496494b69b5548db6f0bed15f5b3e42990b80d29f8349798e"
 belongs = [
     "entry",
     "lake-review",
@@ -560,19 +560,16 @@ prerequisite = [
 refines = ["interactive-narrative-session"]
 
 [entries.observer]
-fingerprint = "sha256:a128733a30508bf579cb7364b61723cf4a59708852fc157552e3c248450feb3f"
+fingerprint = "sha256:9756d8cd57452858b4b42cace535cd4022cb87cac67e51fb6ac29142e26a3cff"
 belongs = ["lake-review"]
 prerequisite = [
     "anchor-file",
     "ripple",
     "tide",
-    "tide-workitem",
     "structural-check",
-    "structural-edge-policy",
-    "meta-type",
-    "query",
+    "category",
     "witness",
-    "transform",
+    "diagnostics",
 ]
 
 [entries.perspective-and-terms]
