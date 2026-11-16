@@ -48,7 +48,7 @@ pub use crate::fingerprint::{
 pub use crate::identifier::{EntryAddress, EntryAddressError, EntryAtom, EntryAtomError};
 pub use crate::lake::{
     EntryDirectory, EntryDirectoryCheckSettings, EntryDirectoryError, EntryDirectoryReport,
-    EntryFileDiagnostic, EntryRenameReport, GenLinkDirectoryReport, GlacierReport,
+    EntryFileDiagnostic, EntryRenameReport, GenLinkDirectoryReport,
 };
 pub use crate::meta::{
     IntrinsicFieldMap, META_FILE_NAME, META_FILE_SCHEMA, MetaFieldNameError, MetaFieldRecord,

@@ -203,17 +203,6 @@ impl EntryAddress {
     }
 
     // sirno:witness:entry:begin
-    /// Return this address under a domain prefix.
-    pub fn under_domain(&self, domain: &EntryAtom) -> Self {
-        Self::new(format!("{}.{}", domain.as_str(), self.as_str()))
-            .expect("domain and entry address compose into a valid entry address")
-    }
-
-    /// Return true when this address begins with a domain atom.
-    pub fn starts_with_domain(&self, domain: &EntryAtom) -> bool {
-        self.as_str().strip_prefix(domain.as_str()).is_some_and(|suffix| suffix.starts_with('.'))
-    }
-
     // sirno:witness:lake-namespace:begin
     /// Convert this address into a lake-root-relative Markdown file path.
     pub fn to_lake_relative_path(&self) -> PathBuf {
@@ -517,15 +506,6 @@ mod tests {
                 .as_str(),
             "core.design"
         );
-    }
-
-    #[test]
-    fn entry_address_domain_prefix_requires_dot_boundary() {
-        let domain = EntryAtom::new("core").unwrap();
-
-        assert!(EntryAddress::new("core.design").unwrap().starts_with_domain(&domain));
-        assert!(!EntryAddress::new("core").unwrap().starts_with_domain(&domain));
-        assert!(!EntryAddress::new("corelib.design").unwrap().starts_with_domain(&domain));
     }
 
     #[test]

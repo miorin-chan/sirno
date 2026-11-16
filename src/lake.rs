@@ -17,7 +17,6 @@ use crate::artifact::{
 };
 use crate::check::{CheckMode, CheckReport, CheckSeverity};
 use crate::entry::{Entry, EntryParseError, EntryRenderError, RawEntry, has_mixed_line_endings};
-use crate::identifier::EntryAtom;
 use crate::identifier::{EntryAddress, EntryAddressError};
 use crate::meta::{MetaRegistry, MetaRegistryError};
 use crate::render::{GeneratedLinkBody, GeneratedLinkError};
@@ -63,11 +62,6 @@ pub struct EntryDirectoryCheckSettings {
     pub ignore: Vec<PathBuf>,
     /// Repository witness scan settings.
     pub witness: Option<WitnessCheckSettings>,
-    /// Glacier domains whose entries are owned by crystallization.
-    ///
-    /// Glacier entries parse with their own domain registry,
-    /// and ordinary entry commands refuse to change them.
-    pub glaciers: BTreeSet<EntryAtom>,
 }
 // sirno:witness:lake:end
 
@@ -79,7 +73,6 @@ impl Default for EntryDirectoryCheckSettings {
             meta_path: None,
             ignore: Vec::new(),
             witness: None,
-            glaciers: BTreeSet::new(),
         }
     }
 }
@@ -94,24 +87,6 @@ impl EntryDirectoryCheckSettings {
         })
     }
     // sirno:witness:lake:end
-
-    /// Return the glacier domain that owns `id`, when one does.
-    // sirno:witness:upstream:begin
-    pub fn glacier_domain(&self, id: &EntryAddress) -> Option<&EntryAtom> {
-        self.glaciers.iter().find(|domain| id.starts_with_domain(domain))
-    }
-
-    /// Require `id` to be project-owned rather than owned by crystallization.
-    pub fn ensure_project_owned(&self, id: &EntryAddress) -> Result<(), EntryDirectoryError> {
-        match self.glacier_domain(id) {
-            | Some(domain) => Err(EntryDirectoryError::GlacierEntryProtected {
-                id: id.clone(),
-                domain: domain.clone(),
-            }),
-            | None => Ok(()),
-        }
-    }
-    // sirno:witness:upstream:end
 }
 
 impl EntryDirectoryReport {
@@ -235,16 +210,6 @@ pub struct EntryRenameReport {
     changed_paths: Vec<PathBuf>,
 }
 
-// sirno:witness:upstream:begin
-/// Result of replacing one glacier.
-#[derive(Debug)]
-pub struct GlacierReport {
-    root: PathBuf,
-    domain: EntryAtom,
-    changed_paths: Vec<PathBuf>,
-}
-// sirno:witness:upstream:end
-
 impl EntryRenameReport {
     /// Entry address before the rename.
     pub fn old_id(&self) -> &EntryAddress {
@@ -257,23 +222,6 @@ impl EntryRenameReport {
     }
 
     /// Entry files changed by the rename.
-    pub fn changed_paths(&self) -> &[PathBuf] {
-        &self.changed_paths
-    }
-}
-
-impl GlacierReport {
-    /// Lake directory that was updated.
-    pub fn root(&self) -> &Path {
-        &self.root
-    }
-
-    /// Glacier domain that was crystallized.
-    pub fn domain(&self) -> &EntryAtom {
-        &self.domain
-    }
-
-    /// Paths written or removed by crystallization.
     pub fn changed_paths(&self) -> &[PathBuf] {
         &self.changed_paths
     }
@@ -467,11 +415,9 @@ impl EntryDirectory {
         }
 
         raw_entries.sort_by(|left, right| left.id.cmp(&right.id));
-        let registry_scopes = EntryRegistryScopes::new(meta, &settings.glaciers);
         let mut entries = Vec::new();
         for raw_entry in raw_entries {
-            let registry = registry_scopes.registry_for(&raw_entry);
-            let entry = raw_entry.into_entry(registry)?;
+            let entry = raw_entry.into_entry(meta)?;
             GeneratedLinkBody::new(&entry.body).validate()?;
             entries.push(entry);
         }
@@ -496,11 +442,9 @@ impl EntryDirectory {
     /// Replace one existing Sirno Lake Markdown entry source.
     ///
     /// The entry address controls the target path.
-    /// Glacier entries cannot be changed through this low-level replacement.
     pub fn replace_entry_source(
-        &self, id: &EntryAddress, source: &str, settings: &EntryDirectoryCheckSettings,
+        &self, id: &EntryAddress, source: &str,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        settings.ensure_project_owned(id)?;
         if !self.root.exists() {
             return Err(EntryDirectoryError::MissingDirectory(self.root.clone()));
         }
@@ -519,15 +463,12 @@ impl EntryDirectory {
     }
 
     /// Write one Sirno Lake Markdown entry source, creating it when absent.
-    ///
-    /// Glacier entries cannot be written.
     pub fn write_entry_source(
-        &self, id: &EntryAddress, source: &str, settings: &EntryDirectoryCheckSettings,
+        &self, id: &EntryAddress, source: &str,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        settings.ensure_project_owned(id)?;
         let _ = RawEntry::from_markdown(id.clone(), source)?;
         match self.entry_exists(id) {
-            | Ok(true) => self.replace_entry_source(id, source, settings),
+            | Ok(true) => self.replace_entry_source(id, source),
             | Ok(false) => {
                 let path = self.entry_file_path(id);
                 if let Some(parent) = path.parent() {
@@ -544,7 +485,7 @@ impl EntryDirectory {
             }
             | Err(EntryDirectoryError::MissingDirectory(_)) => {
                 fs::create_dir_all(&self.root)?;
-                self.write_entry_source(id, source, settings)
+                self.write_entry_source(id, source)
             }
             | Err(error) => Err(error),
         }
@@ -597,9 +538,8 @@ impl EntryDirectory {
     /// Copy one filesystem file into an entry's artifact tree.
     pub fn add_entry_artifact(
         &self, id: &EntryAddress, source: &Path, artifact_path: &EntryArtifactPath,
-        settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        self.ensure_entry_artifacts_mutable(id, settings)?;
+        self.read_entry(id)?;
         match fs::symlink_metadata(source) {
             | Ok(metadata) if metadata.file_type().is_file() => {}
             | Ok(_) => {
@@ -625,9 +565,8 @@ impl EntryDirectory {
     /// Rename one entry-owned artifact path.
     pub fn rename_entry_artifact(
         &self, id: &EntryAddress, old_path: &EntryArtifactPath, new_path: &EntryArtifactPath,
-        settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        self.ensure_entry_artifacts_mutable(id, settings)?;
+        self.read_entry(id)?;
         if old_path == new_path {
             return Err(EntryDirectoryError::ArtifactRenameSamePath {
                 owner: id.clone(),
@@ -676,9 +615,8 @@ impl EntryDirectory {
     /// Remove one entry-owned artifact file.
     pub fn remove_entry_artifact(
         &self, id: &EntryAddress, artifact_path: &EntryArtifactPath,
-        settings: &EntryDirectoryCheckSettings,
     ) -> Result<PathBuf, EntryDirectoryError> {
-        self.ensure_entry_artifacts_mutable(id, settings)?;
+        self.read_entry(id)?;
         let path = self.entry_artifact_path(id, artifact_path);
         match fs::symlink_metadata(&path) {
             | Ok(metadata) if metadata.file_type().is_file() => {}
@@ -780,8 +718,6 @@ impl EntryDirectory {
         if old_id == new_id {
             return Err(EntryDirectoryError::RenameSameId(old_id.clone()));
         }
-        settings.ensure_project_owned(old_id)?;
-        settings.ensure_project_owned(new_id)?;
 
         let mut check_settings = settings.clone();
         check_settings.render = false;
@@ -843,9 +779,6 @@ impl EntryDirectory {
             if body.is_stale(&footer)? {
                 entry.body = body.apply(&footer)?;
                 content_changed = true;
-            }
-            if content_changed {
-                settings.ensure_project_owned(&original_id)?;
             }
 
             if &original_id == old_id {
@@ -926,60 +859,6 @@ impl EntryDirectory {
         Ok(paths)
     }
     // sirno:witness:lake:end
-
-    /// Replace one glacier.
-    ///
-    /// The glacier domain must be empty or already owned by crystallization.
-    // sirno:witness:upstream:begin
-    pub fn replace_glacier(
-        &self, domain: &EntryAtom, entries: &[Entry], artifacts: &[EntryArtifact],
-        settings: &EntryDirectoryCheckSettings,
-    ) -> Result<GlacierReport, EntryDirectoryError> {
-        trace!("replace_glacier begin: root={} domain={}", self.root.display(), domain);
-        fs::create_dir_all(&self.root)?;
-        for entry in entries {
-            if !entry.id.starts_with_domain(domain) {
-                return Err(EntryDirectoryError::GlacierEntryOutsideDomain {
-                    domain: domain.clone(),
-                    id: entry.id.clone(),
-                });
-            }
-        }
-
-        self.ensure_glacier_replaceable(domain, settings)?;
-
-        let mut changed_paths = Vec::new();
-        changed_paths.extend(self.remove_glacier_entries(domain, settings)?);
-        changed_paths.extend(self.remove_glacier_artifacts(domain)?);
-        for entry in entries {
-            changed_paths.push(self.write_new_entry_file(entry)?);
-        }
-        changed_paths.extend(self.write_entry_artifacts(entries, artifacts)?);
-
-        changed_paths.sort();
-        changed_paths.dedup();
-        trace!("replace_glacier end: domain={} changed={}", domain, changed_paths.len());
-        Ok(GlacierReport { root: self.root.clone(), domain: domain.clone(), changed_paths })
-    }
-    // sirno:witness:upstream:end
-
-    /// Require a glacier domain to be empty or already owned by crystallization.
-    ///
-    /// A domain listed in `settings.glaciers` is owned by crystallization.
-    /// Any other domain must hold no entry files or artifacts,
-    /// so crystallization never replaces a project-owned local lakelet.
-    // sirno:witness:upstream:begin
-    pub fn ensure_glacier_replaceable(
-        &self, domain: &EntryAtom, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<(), EntryDirectoryError> {
-        if settings.glaciers.contains(domain) {
-            return Ok(());
-        }
-        self.ensure_glacier_entries_replaceable(domain, settings)?;
-        self.ensure_glacier_artifacts_replaceable(domain)?;
-        Ok(())
-    }
-    // sirno:witness:upstream:end
 
     /// Generate Markdown link footers for this Sirno Lake entry directory.
     ///
@@ -1130,140 +1009,6 @@ impl EntryDirectory {
         self.remove_managed_entry_files_in(&self.root, settings)
     }
 
-    fn remove_glacier_entries(
-        &self, domain: &EntryAtom, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<Vec<PathBuf>, EntryDirectoryError> {
-        let domain_root = self.root.join(domain.as_str());
-        if !domain_root.exists() {
-            return Ok(Vec::new());
-        }
-        if !domain_root.is_dir() {
-            return Err(EntryDirectoryError::UnmanagedPath(domain_root));
-        }
-
-        let mut changed = Vec::new();
-        for path in sorted_recursive_paths(&domain_root)?.into_iter().rev() {
-            let metadata = fs::symlink_metadata(&path)?;
-            if metadata.file_type().is_dir() {
-                if fs::read_dir(&path)?.next().is_none() {
-                    fs::remove_dir(&path)?;
-                    changed.push(path);
-                }
-                continue;
-            }
-            if settings.ignores(path.strip_prefix(&self.root).map_err(|source| {
-                EntryDirectoryError::StripRoot {
-                    path: path.clone(),
-                    root: self.root.clone(),
-                    source,
-                }
-            })?) {
-                continue;
-            }
-            if !metadata.file_type().is_file()
-                || path.extension().and_then(|extension| extension.to_str()) != Some("md")
-            {
-                return Err(EntryDirectoryError::UnmanagedPath(path));
-            }
-            fs::remove_file(&path)?;
-            changed.push(path);
-        }
-        if fs::read_dir(&domain_root)?.next().is_none() {
-            fs::remove_dir(&domain_root)?;
-            changed.push(domain_root);
-        }
-        Ok(changed)
-    }
-
-    fn ensure_glacier_entries_replaceable(
-        &self, domain: &EntryAtom, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<(), EntryDirectoryError> {
-        let domain_root = self.root.join(domain.as_str());
-        if !domain_root.exists() {
-            return Ok(());
-        }
-        if !domain_root.is_dir() {
-            return Err(EntryDirectoryError::UnmanagedPath(domain_root));
-        }
-
-        for path in sorted_recursive_paths(&domain_root)? {
-            let metadata = fs::symlink_metadata(&path)?;
-            if metadata.file_type().is_dir() {
-                continue;
-            }
-            if settings.ignores(path.strip_prefix(&self.root).map_err(|source| {
-                EntryDirectoryError::StripRoot {
-                    path: path.clone(),
-                    root: self.root.clone(),
-                    source,
-                }
-            })?) {
-                continue;
-            }
-            if !metadata.file_type().is_file()
-                || path.extension().and_then(|extension| extension.to_str()) != Some("md")
-            {
-                return Err(EntryDirectoryError::UnmanagedPath(path));
-            }
-            return Err(EntryDirectoryError::UnmanagedGlacierPath(path));
-        }
-        Ok(())
-    }
-
-    fn remove_glacier_artifacts(
-        &self, domain: &EntryAtom,
-    ) -> Result<Vec<PathBuf>, EntryDirectoryError> {
-        let artifact_root = self.artifact_root();
-        if !artifact_root.exists() {
-            return Ok(Vec::new());
-        }
-        if !artifact_root.is_dir() {
-            return Err(EntryDirectoryError::UnmanagedPath(artifact_root));
-        }
-
-        let mut changed = Vec::new();
-        for owner_root in sorted_directory_paths(&artifact_root)? {
-            let Some(owner_name) = owner_root.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            let Ok(owner) = EntryAddress::new(owner_name) else {
-                continue;
-            };
-            if !owner.starts_with_domain(domain) {
-                continue;
-            }
-            fs::remove_dir_all(&owner_root)?;
-            changed.push(owner_root);
-        }
-        Ok(changed)
-    }
-
-    fn ensure_glacier_artifacts_replaceable(
-        &self, domain: &EntryAtom,
-    ) -> Result<(), EntryDirectoryError> {
-        let artifact_root = self.artifact_root();
-        if !artifact_root.exists() {
-            return Ok(());
-        }
-        if !artifact_root.is_dir() {
-            return Err(EntryDirectoryError::UnmanagedPath(artifact_root));
-        }
-
-        for owner_root in sorted_directory_paths(&artifact_root)? {
-            let Some(owner_name) = owner_root.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            let Ok(owner) = EntryAddress::new(owner_name) else {
-                continue;
-            };
-            if !owner.starts_with_domain(domain) {
-                continue;
-            }
-            return Err(EntryDirectoryError::UnmanagedGlacierPath(owner_root));
-        }
-        Ok(())
-    }
-
     fn remove_managed_entry_files_in(
         &self, directory: &Path, settings: &EntryDirectoryCheckSettings,
     ) -> Result<(), EntryDirectoryError> {
@@ -1329,14 +1074,6 @@ impl EntryDirectory {
         self.artifact_root().join(id.as_str())
     }
 
-    fn ensure_entry_artifacts_mutable(
-        &self, id: &EntryAddress, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<(), EntryDirectoryError> {
-        settings.ensure_project_owned(id)?;
-        self.read_entry(id)?;
-        Ok(())
-    }
-
     fn remove_empty_artifact_parents(
         &self, id: &EntryAddress, artifact_path: &EntryArtifactPath,
     ) -> Result<(), EntryDirectoryError> {
@@ -1373,34 +1110,6 @@ struct LoadedEntryDirectory {
     meta: MetaRegistry,
     structural: StructuralSettings,
 }
-
-/// Metadata registries split by ownership scope.
-///
-/// Invariant: every glacier domain has its own registry,
-/// and the local registry excludes definitions inside glacier domains.
-#[derive(Debug)]
-// sirno:witness:upstream:begin
-struct EntryRegistryScopes {
-    local: MetaRegistry,
-    glaciers: BTreeMap<EntryAtom, MetaRegistry>,
-}
-
-impl EntryRegistryScopes {
-    fn new(meta: &MetaRegistry, glaciers: &BTreeSet<EntryAtom>) -> Self {
-        let local = meta.without_domains(glaciers.iter());
-        let glaciers =
-            glaciers.iter().map(|domain| (domain.clone(), meta.only_domain(domain))).collect();
-        Self { local, glaciers }
-    }
-
-    fn registry_for(&self, entry: &RawEntry) -> &MetaRegistry {
-        self.glaciers
-            .iter()
-            .find(|(domain, _)| entry.id.starts_with_domain(domain))
-            .map_or(&self.local, |(_, registry)| registry)
-    }
-}
-// sirno:witness:upstream:end
 
 impl LoadedEntryDirectory {
     fn load(
@@ -1499,10 +1208,6 @@ impl LoadedEntryDirectory {
         if let Some(path) = &settings.meta_path {
             meta.write(path)?;
         }
-        let registry_scopes = EntryRegistryScopes::new(
-            &MetaRegistry::from_raw_entries(&raw_entries),
-            &settings.glaciers,
-        );
         let mut entries = Vec::new();
         for raw_entry in raw_entries {
             let id = raw_entry.id.clone();
@@ -1510,11 +1215,10 @@ impl LoadedEntryDirectory {
                 .get(&id)
                 .expect("raw entry path was recorded before typed parsing")
                 .clone();
-            let registry = registry_scopes.registry_for(&raw_entry);
-            let entry = match raw_entry.into_entry(registry) {
+            let entry = match raw_entry.into_entry(&meta) {
                 | Ok(entry) => entry,
                 | Err(source) => {
-                    file_diagnostics.push(entry_parse_diagnostic(&path, &source, Some(registry)));
+                    file_diagnostics.push(entry_parse_diagnostic(&path, &source, Some(&meta)));
                     continue;
                 }
             };
@@ -1929,27 +1633,6 @@ pub enum EntryDirectoryError {
     /// Generated-link operations require a clean enough entry directory.
     #[error("entry directory must pass checks before changing generated links: {0}")]
     InvalidEntryDirectory(PathBuf),
-    /// A command attempted to change an entry owned by crystallization.
-    #[error(
-        "entry `{id}` belongs to glacier `{domain}`; run `sirno upstream update {domain}` instead"
-    )]
-    GlacierEntryProtected {
-        /// Entry address inside the glacier.
-        id: EntryAddress,
-        /// Glacier domain that owns the entry.
-        domain: EntryAtom,
-    },
-    /// Crystallization tried to write an entry outside the selected glacier domain.
-    #[error("glacier entry `{id}` is outside glacier domain `{domain}`")]
-    GlacierEntryOutsideDomain {
-        /// Selected glacier domain.
-        domain: EntryAtom,
-        /// Entry address outside the domain.
-        id: EntryAddress,
-    },
-    /// A project-owned path occupies a domain that crystallization does not own yet.
-    #[error("glacier domain contains a project-owned path: {0}")]
-    UnmanagedGlacierPath(PathBuf),
     /// A parsed entry had no file path in the directory report.
     #[error("entry `{0}` has no source file path")]
     MissingEntryFilePath(EntryAddress),
@@ -2022,7 +1705,6 @@ pub enum EntryDirectoryError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entry::{DESC_FIELD, NAME_FIELD};
     use crate::structural::StructuralEdgeDirection;
     use crate::test_support::{
         witness_begin, witness_block, witness_end,
@@ -2131,131 +1813,6 @@ Body.
 
     fn render_settings(to: bool, from: bool, clique: bool) -> StructuralFieldSettings {
         StructuralFieldSettings::render_only(to, from, clique)
-    }
-
-    fn glacier_settings(domain: &str) -> EntryDirectoryCheckSettings {
-        EntryDirectoryCheckSettings {
-            glaciers: BTreeSet::from([EntryAtom::new(domain).unwrap()]),
-            ..EntryDirectoryCheckSettings::default()
-        }
-    }
-
-    #[test]
-    fn replaces_glacier_only_in_empty_or_owned_domain() {
-        let temp = tempfile::tempdir().unwrap();
-        let directory = entry_directory(temp.path());
-        let domain = EntryAtom::new("core").unwrap();
-        let metadata = crate::entry::seed_intrinsic_metadata("Design", "Upstream entry.").unwrap();
-        let entry = Entry::new(EntryAddress::new("core.design").unwrap(), metadata, "Body.\n");
-        let artifact = EntryArtifact::new(
-            EntryAddress::new("core.design").unwrap(),
-            EntryArtifactPath::new(Path::new("logo.bin")).unwrap(),
-            b"logo".to_vec(),
-        );
-
-        let report = directory
-            .replace_glacier(
-                &domain,
-                &[entry],
-                &[artifact],
-                &EntryDirectoryCheckSettings::default(),
-            )
-            .unwrap();
-
-        assert!(report.changed_paths().iter().any(|path| path.ends_with("core/design.md")));
-        assert!(temp.path().join("core/design.md").exists());
-        assert!(temp.path().join(".artifacts/core.design/logo.bin").exists());
-
-        directory.replace_glacier(&domain, &[], &[], &glacier_settings("core")).unwrap();
-
-        assert!(!temp.path().join("core").exists());
-        assert!(!temp.path().join(".artifacts/core.design").exists());
-
-        write_entry(
-            temp.path(),
-            "core/local.md",
-            "\
----
-name: Local
-desc: Project-owned local entry.
----
-
-Body.
-",
-        );
-        let error = directory
-            .replace_glacier(&domain, &[], &[], &EntryDirectoryCheckSettings::default())
-            .unwrap_err();
-
-        assert!(
-            matches!(error, EntryDirectoryError::UnmanagedGlacierPath(path) if path.ends_with("core/local.md"))
-        );
-    }
-
-    #[test]
-    fn read_entries_with_registry_applies_scoped_meta_to_glacier_projection() {
-        let temp = tempfile::tempdir().unwrap();
-        let reservoir = temp.path().join("reservoir");
-        let projection = temp.path().join("projection");
-        let local_source = "\
----
-name: Local
-desc: Local projected entry.
----
-
-Body.
-";
-        let core_name_source = "\
----
-core.name: Name
-core.desc: The required title field.
-meta.type: \"intrinsic\"
----
-
-Body.
-";
-        let core_desc_source = "\
----
-core.name: Description
-core.desc: The required summary field.
-meta.type: \"intrinsic\"
----
-
-Body.
-";
-        let core_design_source = "\
----
-core.name: Design
-core.desc: Managed upstream entry.
----
-
-Body.
-";
-        write_entry(&reservoir, "local.md", local_source);
-        write_entry(&reservoir, "core/name.md", core_name_source);
-        write_entry(&reservoir, "core/desc.md", core_desc_source);
-        write_entry(&reservoir, "core/design.md", core_design_source);
-        let settings = glacier_settings("core");
-        let report =
-            entry_directory(reservoir).check_with_settings(CheckMode::Review, &settings).unwrap();
-        assert!(report.is_clean(), "{report:?}");
-
-        write_entry_without_intrinsics(&projection, "local.md", local_source);
-        write_entry_without_intrinsics(&projection, "core/name.md", core_name_source);
-        write_entry_without_intrinsics(&projection, "core/desc.md", core_desc_source);
-        write_entry_without_intrinsics(&projection, "core/design.md", core_design_source);
-
-        let entries = entry_directory(projection)
-            .read_entries_with_registry(report.meta(), &settings)
-            .unwrap();
-
-        assert_eq!(entries.len(), 4);
-        let local = entries.iter().find(|entry| entry.id.as_str() == "local").unwrap();
-        assert_eq!(local.metadata.intrinsic_field(NAME_FIELD), Some("Local"));
-        assert_eq!(local.metadata.intrinsic_field(DESC_FIELD), Some("Local projected entry."));
-        let design = entries.iter().find(|entry| entry.id.as_str() == "core.design").unwrap();
-        assert_eq!(design.metadata.intrinsic_field("core.name"), Some("Design"));
-        assert_eq!(design.metadata.intrinsic_field("core.desc"), Some("Managed upstream entry."));
     }
 
     #[test]
@@ -2439,31 +1996,20 @@ Body.
         fs::write(&source, [0, 1, 2, 3]).unwrap();
         let directory = entry_directory(temp.path());
         let id = EntryAddress::new("core.design").unwrap();
-        let settings = EntryDirectoryCheckSettings::default();
 
         let added = directory
-            .add_entry_artifact(
-                &id,
-                &source,
-                &EntryArtifactPath::new("images/logo.bin").unwrap(),
-                &settings,
-            )
+            .add_entry_artifact(&id, &source, &EntryArtifactPath::new("images/logo.bin").unwrap())
             .unwrap();
         let renamed = directory
             .rename_entry_artifact(
                 &id,
                 &EntryArtifactPath::new("images/logo.bin").unwrap(),
                 &EntryArtifactPath::new("assets/logo.bin").unwrap(),
-                &settings,
             )
             .unwrap();
         let artifacts = directory.read_entry_artifacts(&id).unwrap();
         let removed = directory
-            .remove_entry_artifact(
-                &id,
-                &EntryArtifactPath::new("assets/logo.bin").unwrap(),
-                &settings,
-            )
+            .remove_entry_artifact(&id, &EntryArtifactPath::new("assets/logo.bin").unwrap())
             .unwrap();
 
         assert_eq!(added, temp.path().join(".artifacts/core.design/images/logo.bin"));
@@ -2474,42 +2020,6 @@ Body.
         assert_eq!(artifacts[0].content, vec![0, 1, 2, 3]);
         assert_eq!(removed, temp.path().join(".artifacts/core.design/assets/logo.bin"));
         assert!(!temp.path().join(".artifacts/core.design").exists());
-    }
-
-    #[test]
-    fn artifact_operations_protect_glacier_entries() {
-        let temp = tempfile::tempdir().unwrap();
-        write_entry(
-            temp.path(),
-            "core/design.md",
-            "\
----
-name: Design
-desc: Core design.
----
-
-Body.
-",
-        );
-        let source = temp.path().join("logo.bin");
-        fs::write(&source, [0, 1, 2, 3]).unwrap();
-        let directory = entry_directory(temp.path());
-        let id = EntryAddress::new("core.design").unwrap();
-
-        let error = directory
-            .add_entry_artifact(
-                &id,
-                &source,
-                &EntryArtifactPath::new("images/logo.bin").unwrap(),
-                &glacier_settings("core"),
-            )
-            .unwrap_err();
-
-        assert!(matches!(
-            error,
-            EntryDirectoryError::GlacierEntryProtected { id: path, domain }
-                if path == id && domain.as_str() == "core"
-        ));
     }
 
     #[test]
@@ -3029,25 +2539,6 @@ Body.
         assert!(reader_source.contains("prerequisite:\n  - concept\n"));
         assert!(!reader_source.contains("refines:"));
         assert!(concept_source.contains("- prerequisite (from):\n  - [reader](reader.md)"));
-    }
-
-    #[test]
-    fn rename_entry_refuses_glacier_entries() {
-        let temp = tempfile::tempdir().unwrap();
-        let directory = entry_directory(temp.path());
-
-        let error = directory
-            .rename_entry(
-                &EntryAddress::new("core.design").unwrap(),
-                &EntryAddress::new("design").unwrap(),
-                &glacier_settings("core"),
-            )
-            .unwrap_err();
-
-        assert!(matches!(
-            error,
-            EntryDirectoryError::GlacierEntryProtected { id, .. } if id.as_str() == "core.design"
-        ));
     }
 
     #[test]

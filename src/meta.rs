@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::entry::{EntryMetaType, META_FIELD, RawEntry};
-use crate::identifier::{EntryAddress, EntryAtom};
+use crate::identifier::EntryAddress;
 use crate::structural::StructuralSettings;
 
 /// Generated meta registry lockfile name under `.sirno/`.
@@ -154,45 +154,6 @@ impl MetaRegistry {
     /// Return true when a metadata field is intrinsic.
     pub fn contains_intrinsic_field(&self, field: &str) -> bool {
         self.intrinsics.contains_key(field)
-    }
-
-    /// Return registry entries defined inside one managed domain.
-    pub fn only_domain(&self, domain: &EntryAtom) -> Self {
-        Self {
-            intrinsics: self
-                .intrinsics
-                .iter()
-                .filter(|(_, entry)| entry.starts_with_domain(domain))
-                .map(|(field, entry)| (field.clone(), entry.clone()))
-                .collect(),
-            structural: StructuralSettings::from_relations(
-                self.structural
-                    .relations()
-                    .filter(|(_, entry)| entry.starts_with_domain(domain))
-                    .map(|(field, entry)| (field.to_owned(), entry.clone())),
-            ),
-        }
-    }
-
-    /// Return registry entries outside the given managed domains.
-    pub fn without_domains<'a>(&self, domains: impl IntoIterator<Item = &'a EntryAtom>) -> Self {
-        let domains = domains.into_iter().collect::<Vec<_>>();
-        Self {
-            intrinsics: self
-                .intrinsics
-                .iter()
-                .filter(|(_, entry)| !domains.iter().any(|domain| entry.starts_with_domain(domain)))
-                .map(|(field, entry)| (field.clone(), entry.clone()))
-                .collect(),
-            structural: StructuralSettings::from_relations(
-                self.structural
-                    .relations()
-                    .filter(|(_, entry)| {
-                        !domains.iter().any(|domain| entry.starts_with_domain(domain))
-                    })
-                    .map(|(field, entry)| (field.to_owned(), entry.clone())),
-            ),
-        }
     }
 
     /// Add or update one intrinsic field.

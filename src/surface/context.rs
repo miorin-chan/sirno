@@ -414,19 +414,13 @@ impl SurfaceContext {
     pub fn entry_artifact_add(
         &self, request: ArtifactAddRequest,
     ) -> Result<ArtifactChangeResult, CommandError> {
-        let (lake, settings) =
-            resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
+        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
         let directory = EntryDirectory::new(&lake);
         let artifact_path = match request.artifact_path {
             | Some(path) => artifact_path_from_cli(&path)?,
             | None => default_artifact_path_from_source(&request.source)?,
         };
-        let path = directory.add_entry_artifact(
-            &request.id,
-            &request.source,
-            &artifact_path,
-            &settings,
-        )?;
+        let path = directory.add_entry_artifact(&request.id, &request.source, &artifact_path)?;
         Ok(ArtifactChangeResult {
             ok: true,
             id: request.id.to_string(),
@@ -440,12 +434,11 @@ impl SurfaceContext {
     pub fn entry_artifact_rename(
         &self, request: ArtifactRenameRequest,
     ) -> Result<ArtifactChangeResult, CommandError> {
-        let (lake, settings) =
-            resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
+        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
         let directory = EntryDirectory::new(&lake);
         let old_path = artifact_path_from_cli(&request.old_path)?;
         let new_path = artifact_path_from_cli(&request.new_path)?;
-        let path = directory.rename_entry_artifact(&request.id, &old_path, &new_path, &settings)?;
+        let path = directory.rename_entry_artifact(&request.id, &old_path, &new_path)?;
         Ok(ArtifactChangeResult {
             ok: true,
             id: request.id.to_string(),
@@ -459,11 +452,10 @@ impl SurfaceContext {
     pub fn entry_artifact_remove(
         &self, request: ArtifactRemoveRequest,
     ) -> Result<ArtifactChangeResult, CommandError> {
-        let (lake, settings) =
-            resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
+        let (lake, _) = resolve_lake_directory(self.lake_path.as_deref(), &self.config_path)?;
         let directory = EntryDirectory::new(&lake);
         let artifact_path = artifact_path_from_cli(&request.artifact_path)?;
-        let path = directory.remove_entry_artifact(&request.id, &artifact_path, &settings)?;
+        let path = directory.remove_entry_artifact(&request.id, &artifact_path)?;
         Ok(ArtifactChangeResult {
             ok: true,
             id: request.id.to_string(),
@@ -764,11 +756,7 @@ impl SurfaceContext {
             let id = EntryAddress::new(id)?;
             let projected = projection.read_entry_source(&id)?;
             let clean = entry_source_without_generated_links(&id, &projected)?;
-            changed_paths.push(reservoir.write_entry_source(
-                &id,
-                &clean,
-                &mist.reservoir_settings,
-            )?);
+            changed_paths.push(reservoir.write_entry_source(&id, &clean)?);
             updated_entries.push(id.to_string());
         }
 
@@ -1148,12 +1136,7 @@ impl ResolvedMist {
         let reservoir_path = resolve_lake_path(lake_path, config_path, &config);
         let reservoir_settings = entry_directory_check_settings(config_path, &config)?;
         let projection_path = resolve_projection_path(config_path, &spec.projection.path);
-        let projection_settings = projection_check_settings(
-            config_path,
-            &config,
-            &spec,
-            reservoir_settings.glaciers.clone(),
-        );
+        let projection_settings = projection_check_settings(config_path, &config, &spec);
         Ok(Self {
             name,
             spec_path,
@@ -1528,12 +1511,11 @@ fn entry_directory_check_settings(
         meta_path: Some(meta_file_path_for_config(config_path)),
         ignore: config.lake.ignore.clone(),
         witness: witness_check_settings(config_path, config),
-        glaciers: BTreeSet::new(),
     })
 }
 
 fn projection_check_settings(
-    config_path: &Path, config: &SirnoConfig, mist: &MistSpec, glaciers: BTreeSet<EntryAtom>,
+    config_path: &Path, config: &SirnoConfig, mist: &MistSpec,
 ) -> EntryDirectoryCheckSettings {
     EntryDirectoryCheckSettings {
         render: config.check.render_enabled(),
@@ -1541,7 +1523,6 @@ fn projection_check_settings(
         meta_path: None,
         ignore: projection_ignore_paths(config),
         witness: witness_check_settings(config_path, config),
-        glaciers,
     }
 }
 
