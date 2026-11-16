@@ -12,8 +12,7 @@ env:
 jobs:
   # sirno:witness:repository-verification:begin
   verify:
-    # Freeze tests use immutable flags that file owners can set on macOS.
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
