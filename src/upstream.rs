@@ -26,6 +26,7 @@ use crate::identifier::{EntryAddress, EntryAtom};
 use crate::lake::{EntryDirectory, EntryDirectoryCheckSettings, GlacierReport};
 use crate::meta::MetaRegistry;
 use crate::mist::MistSpec;
+use crate::plural;
 use crate::render::GeneratedLinkBody;
 use crate::structural::StructuralSettings;
 
@@ -465,7 +466,7 @@ pub(crate) fn crystallize_upstreams(
             message: format!(
                 "crystallized {} {}",
                 names.len(),
-                plural_named(names.len(), "glacier", "glaciers")
+                plural(names.len(), "glacier", "glaciers")
             ),
         },
         reports,
@@ -516,7 +517,11 @@ pub fn upstream_status(
     let ok = upstreams.iter().all(|status| status.state == UpstreamStatusState::Ok);
     Ok(UpstreamStatusReport {
         ok,
-        message: format!("{} upstream {}", upstreams.len(), plural(upstreams.len())),
+        message: format!(
+            "{} upstream {}",
+            upstreams.len(),
+            plural(upstreams.len(), "lake", "lakes")
+        ),
         upstreams,
     })
 }
@@ -978,14 +983,6 @@ fn stable_hash(bytes: &[u8]) -> u64 {
 
 fn display_path(path: &Path) -> String {
     path.display().to_string()
-}
-
-fn plural(count: usize) -> &'static str {
-    if count == 1 { "lake" } else { "lakes" }
-}
-
-fn plural_named<'a>(count: usize, singular: &'a str, plural: &'a str) -> &'a str {
-    if count == 1 { singular } else { plural }
 }
 
 /// Error raised while resolving or crystallizing upstream lakes.

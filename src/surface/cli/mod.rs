@@ -37,7 +37,7 @@ use crate::surface::rg::{
 };
 use crate::{
     CheckMode, EntryAddress, EntryAddressError, EntryAtom, EntryIntrinsicFields, TideSource,
-    TideStatus, UpstreamSettings,
+    TideStatus, UpstreamSettings, plural,
 };
 
 /// Sirno command-line entry point.
@@ -1703,10 +1703,6 @@ fn tide_sources_label(status: &TideStatus) -> String {
         })
         .collect::<Vec<_>>()
         .join(",")
-}
-
-fn plural<'a>(count: usize, singular: &'a str, plural: &'a str) -> &'a str {
-    if count == 1 { singular } else { plural }
 }
 
 impl ArtifactCommand {

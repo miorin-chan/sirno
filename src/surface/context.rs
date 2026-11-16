@@ -35,7 +35,7 @@ use crate::{
     GitWorktree, MetaFile, MetaRegistry, MistManifest, MistManifestEntry, MistRenderSettings,
     MistSpec, SIRNO_CONTROL_DIR_NAME, SirnoConfig, StructuralEdgeIndex, StructuralSettings, Tide,
     TideEntrySnapshot, UpstreamCrystallizeReport, UpstreamFile, UpstreamGitCache,
-    UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord,
+    UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord, plural,
 };
 
 #[derive(Clone, Debug)]
@@ -1803,10 +1803,6 @@ fn intrinsic_fields_from_request(
         intrinsic.insert(field.to_owned(), value);
     }
     Ok(intrinsic)
-}
-
-fn plural<'a>(count: usize, singular: &'a str, plural: &'a str) -> &'a str {
-    if count == 1 { singular } else { plural }
 }
 
 #[cfg(test)]

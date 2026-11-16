@@ -18,7 +18,7 @@ use crate::surface::dto::{
 use crate::surface::error::CommandError;
 use crate::{
     CheckMode, Entry, EntryDirectoryError, EntryDirectoryReport, UpstreamCrystallizeReport,
-    UpstreamStatusReport, UpstreamStatusState, WitnessRecord,
+    UpstreamStatusReport, UpstreamStatusState, WitnessRecord, plural,
 };
 
 /// Render any serializable value as pretty JSON.
@@ -369,10 +369,6 @@ fn check_mode_label(mode: CheckMode) -> &'static str {
         | CheckMode::Edit => "edit",
         | CheckMode::Review => "review",
     }
-}
-
-fn plural<'a>(count: usize, singular: &'a str, plural: &'a str) -> &'a str {
-    if count == 1 { singular } else { plural }
 }
 
 pub(crate) fn print_render_result(result: &RenderResult) {
