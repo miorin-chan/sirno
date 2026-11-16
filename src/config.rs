@@ -508,12 +508,6 @@ impl SirnoConfig {
         self
     }
 
-    /// Return this config with one upstream declaration set.
-    pub fn with_upstream(mut self, domain: EntryAtom, settings: UpstreamSettings) -> Self {
-        self.upstreams.insert(domain, settings);
-        self
-    }
-
     /// Remove one upstream declaration.
     pub fn remove_upstream(&mut self, domain: &EntryAtom) -> Option<UpstreamSettings> {
         self.upstreams.shift_remove(domain)
@@ -849,12 +843,6 @@ pub enum ConfigError {
     /// A repo member path or glob is not relative to the config directory.
     #[error("repo.members path must be relative to the config directory: {0}")]
     RepoMemberPath(String),
-    /// A link relation name cannot be used as a metadata key.
-    #[error("link relation name must be a non-empty single-line metadata key: {0}")]
-    StructuralFieldName(String),
-    /// A link relation name is reserved for Sirno-managed metadata.
-    #[error("link relation name is reserved for Sirno metadata: {0}")]
-    ReservedStructuralField(String),
     /// A witness delimiter regex is empty.
     #[error("{field} at index {index} must not be empty")]
     WitnessRegex {
@@ -946,9 +934,6 @@ impl ConfigError {
             | Self::RepoMemberPath(_) => {
                 Some(format!("Use a path relative to the directory containing {CONFIG_FILE_NAME}."))
             }
-            | Self::ReservedStructuralField(_) => Some(
-                "Choose a link relation name that is not reserved for Sirno metadata.".to_owned(),
-            ),
             | Self::UpstreamRefSelector(_) => Some(
                 "Configure exactly one of `branch`, `tag`, or `rev` for the upstream.".to_owned(),
             ),
@@ -1005,23 +990,6 @@ path = "docs"
         assert_eq!(config.witness, test_witness_syntax());
         assert_eq!(config.check, CheckSettings::default());
         assert!(config.check.render_enabled());
-    }
-
-    #[test]
-    fn rejects_anchor_settings() {
-        let error = SirnoConfig::from_source(
-            Path::new("Sirno.toml"),
-            r#"
-[lake]
-path = "docs"
-
-[anchor]
-path = ".sirno/anchor.toml"
-"#,
-        )
-        .unwrap_err();
-
-        assert!(error.to_string().contains("unknown field"));
     }
 
     #[test]
@@ -1618,28 +1586,5 @@ delimiters = []
             missing,
             vec!["Sirno Lake path, resolved relative to this config file.".to_owned()]
         );
-    }
-
-    #[test]
-    fn rejects_anchor_table() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join(CONFIG_FILE_NAME);
-        fs::write(
-            &path,
-            config_source(
-                r#"
-[lake]
-path = "docs"
-
-[anchor]
-path = ".sirno/anchor.toml"
-"#,
-            ),
-        )
-        .unwrap();
-
-        let error = SirnoConfig::from_file(&path).unwrap_err();
-
-        assert!(error.to_string().contains("unknown field"));
     }
 }

@@ -8,27 +8,20 @@ use std::fmt;
 use std::str::FromStr;
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::entry::Entry;
 use crate::identifier::EntryAddress;
-use crate::meta::{MetaFieldNameError, validate_meta_field_name};
-
-fn is_false(value: &bool) -> bool {
-    !*value
-}
+use crate::meta::validate_meta_field_name;
 
 /// Configured ripple sources for one structural link direction.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 // sirno:witness:structural-edge-policy:begin
 pub struct StructuralRippleSettings {
     /// Include waterline neighbors in tide workitems.
-    #[serde(skip_serializing_if = "is_false")]
     pub lake: bool,
     /// Include Anchor-side neighbors in tide workitems.
-    #[serde(skip_serializing_if = "is_false")]
     pub anchor: bool,
 }
 // sirno:witness:structural-edge-policy:end
@@ -59,32 +52,6 @@ pub struct StructuralEdgeSettings {
 }
 // sirno:witness:structural-edge-policy:end
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-struct StructuralEdgeConfig {
-    #[serde(skip_serializing_if = "is_false")]
-    render: bool,
-}
-
-impl Serialize for StructuralEdgeSettings {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        StructuralEdgeConfig { render: self.render }.serialize(serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for StructuralEdgeSettings {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let config = StructuralEdgeConfig::deserialize(deserializer)?;
-        Ok(Self::render_only(config.render))
-    }
-}
-
 // sirno:witness:structural-edge-policy:begin
 impl StructuralEdgeSettings {
     /// Construct structural link settings from explicit render and ripple settings.
@@ -103,26 +70,6 @@ impl StructuralEdgeSettings {
     }
 }
 // sirno:witness:structural-edge-policy:end
-
-impl fmt::Display for StructuralEdgeSettings {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut parts = Vec::new();
-        if self.render {
-            parts.push("render=true");
-        }
-        if self.ripple.lake {
-            parts.push("ripple.lake=true");
-        }
-        if self.ripple.anchor {
-            parts.push("ripple.anchor=true");
-        }
-        if parts.is_empty() {
-            write!(formatter, "none")
-        } else {
-            write!(formatter, "{}", parts.join(" "))
-        }
-    }
-}
 
 /// Direction of one structural link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -175,18 +122,14 @@ impl FromStr for StructuralEdgeDirection {
 pub struct StructuralEdgeDirectionParseError(String);
 
 /// Effective settings for one link relation.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 // sirno:witness:structural-edge-policy:begin
 pub struct StructuralFieldSettings {
     /// Outgoing metadata target edge policy.
-    #[serde(skip_serializing_if = "is_default")]
     pub to: StructuralEdgeSettings,
     /// Incoming metadata source edge policy.
-    #[serde(skip_serializing_if = "is_default")]
     pub from: StructuralEdgeSettings,
     /// Shared-target clique edge policy.
-    #[serde(skip_serializing_if = "is_default")]
     pub clique: StructuralEdgeSettings,
 }
 // sirno:witness:structural-edge-policy:end
@@ -231,25 +174,17 @@ impl StructuralFieldSettings {
     }
 }
 
-fn is_default<T: Default + PartialEq>(value: &T) -> bool {
-    value == &T::default()
-}
-
 /// Tide policy authored by the entry that defines one structural relation.
 ///
 /// Invariant: each direction stores waterline and Anchor-side participation only.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 // sirno:witness:structural-edge-policy:begin
 pub struct StructuralTideSettings {
     /// Outgoing metadata target tide policy.
-    #[serde(skip_serializing_if = "StructuralRippleSettings::is_empty")]
     pub to: StructuralRippleSettings,
     /// Incoming metadata source tide policy.
-    #[serde(skip_serializing_if = "StructuralRippleSettings::is_empty")]
     pub from: StructuralRippleSettings,
     /// Shared-target clique tide policy.
-    #[serde(skip_serializing_if = "StructuralRippleSettings::is_empty")]
     pub clique: StructuralRippleSettings,
 }
 // sirno:witness:structural-edge-policy:end
@@ -271,21 +206,9 @@ impl StructuralTideSettings {
 
 /// Ordered effective link relation settings.
 ///
-/// Config parsing fills relation order and relation entries from `Sirno.toml`.
 /// Render callers merge generated-footer policy from `[render.structural]`.
 /// Tide callers merge `meta.ripple.lake` and `meta.ripple.anchor` from relation entries.
 pub type StructuralFieldMap = IndexMap<String, StructuralFieldSettings>;
-
-/// Ordered structural relation entries.
-pub type StructuralRelationMap = IndexMap<String, StructuralRelationSettings>;
-
-/// Configured entry that defines one structural relation.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct StructuralRelationSettings {
-    /// Entry that documents the relation and may define entry-side Tide policy.
-    pub entry: EntryAddress,
-}
 
 /// Generated-footer render directions by structural relation.
 pub type StructuralRenderMap = IndexMap<String, Vec<StructuralEdgeDirection>>;
@@ -317,11 +240,6 @@ impl StructuralRenderSettings {
         self.fields.iter().map(|(field, directions)| (field.as_str(), directions.as_slice()))
     }
 
-    /// Return render directions for one relation.
-    pub fn directions_for(&self, field: &str) -> Option<&[StructuralEdgeDirection]> {
-        self.fields.get(field).map(Vec::as_slice)
-    }
-
     /// Return true when no structural render policy is configured.
     pub fn is_empty(&self) -> bool {
         self.fields.is_empty()
@@ -339,27 +257,6 @@ pub struct StructuralSettings {
 }
 // sirno:witness:structural-edge-policy:end
 
-impl Serialize for StructuralSettings {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        self.relation_settings().serialize(serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for StructuralSettings {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let relations = StructuralRelationMap::deserialize(deserializer)?;
-        Ok(Self::from_relations(
-            relations.into_iter().map(|(field, settings)| (field, settings.entry)),
-        ))
-    }
-}
-
 impl StructuralSettings {
     /// Discover structural relations from parsed relation entries.
     ///
@@ -369,7 +266,7 @@ impl StructuralSettings {
             .iter()
             .filter(|entry| {
                 entry.metadata.meta.is_structural_relation()
-                    && validate_structural_field_name(entry.id.as_str()).is_ok()
+                    && validate_meta_field_name(entry.id.as_str()).is_ok()
             })
             .map(|entry| entry.id.clone())
             .collect::<Vec<_>>();
@@ -426,11 +323,6 @@ impl StructuralSettings {
         self.entries.get(field)
     }
 
-    /// Return true when the entry defines a discovered structural relation.
-    pub fn contains_entry(&self, entry: &EntryAddress) -> bool {
-        self.entries.values().any(|defined| defined == entry)
-    }
-
     /// Add or update one structural relation entry.
     ///
     /// Existing relations keep their original order position.
@@ -440,48 +332,6 @@ impl StructuralSettings {
         self.fields.entry(field.clone()).or_default();
         self.entries.insert(field, entry);
         changed
-    }
-
-    /// Rename a structural relation entry address.
-    pub fn rename_entry_reference(&mut self, old_id: &EntryAddress, new_id: &EntryAddress) -> bool {
-        let mut changed = false;
-        for entry in self.entries.values_mut() {
-            if entry == old_id {
-                *entry = new_id.clone();
-                changed = true;
-            }
-        }
-        changed
-    }
-
-    /// Rename one structural link relation.
-    ///
-    /// The field stays in its original order position.
-    pub fn rename_field(&mut self, old_id: &EntryAddress, new_id: &EntryAddress) -> bool {
-        let old_field = old_id.as_str();
-        if !self.fields.contains_key(old_field) {
-            return false;
-        }
-
-        let mut renamed_fields = StructuralFieldMap::with_capacity(self.fields.len());
-        let mut renamed_entries = IndexMap::with_capacity(self.entries.len());
-        for (field, settings) in std::mem::take(&mut self.fields) {
-            if field == old_field {
-                renamed_fields.insert(new_id.as_str().to_owned(), settings);
-            } else {
-                renamed_fields.insert(field, settings);
-            }
-        }
-        for (field, entry) in std::mem::take(&mut self.entries) {
-            if field == old_field {
-                renamed_entries.insert(new_id.as_str().to_owned(), entry);
-            } else {
-                renamed_entries.insert(field, entry);
-            }
-        }
-        self.fields = renamed_fields;
-        self.entries = renamed_entries;
-        true
     }
 
     /// Return effective settings with generated-footer render policy applied.
@@ -542,37 +392,6 @@ impl StructuralSettings {
         Self { fields, entries: self.entries.clone() }
     }
     // sirno:witness:structural-edge-policy:end
-
-    fn relation_settings(&self) -> StructuralRelationMap {
-        self.entries
-            .iter()
-            .map(|(field, entry)| {
-                (field.clone(), StructuralRelationSettings { entry: entry.clone() })
-            })
-            .collect()
-    }
-}
-
-/// Validate a metadata key used as a structural relation name.
-pub fn validate_structural_field_name(field: &str) -> Result<(), StructuralFieldNameError> {
-    if let Err(error) = validate_meta_field_name(field) {
-        return match error {
-            | MetaFieldNameError::Invalid(field) => Err(StructuralFieldNameError::Invalid(field)),
-            | MetaFieldNameError::Reserved(field) => Err(StructuralFieldNameError::Reserved(field)),
-        };
-    }
-    Ok(())
-}
-
-/// Error raised when a structural relation entry cannot be used as a metadata key.
-#[derive(Debug, Error, PartialEq, Eq)]
-pub enum StructuralFieldNameError {
-    /// The field is empty, multiline, or contains a forbidden separator.
-    #[error("structural relation name must be a non-empty single-line metadata key: {0}")]
-    Invalid(String),
-    /// The field belongs to managed metadata.
-    #[error("structural relation name is reserved for Sirno metadata: {0}")]
-    Reserved(String),
 }
 
 /// Lake-wide structural link context.
@@ -680,48 +499,16 @@ mod tests {
     use crate::entry::EntryMetaType;
 
     #[test]
-    fn renames_structural_setting_field_in_place() {
-        let mut settings = StructuralSettings::from_fields([
-            ("category", StructuralFieldSettings::default()),
-            ("refines", StructuralFieldSettings::render_only(true, false, false)),
-            ("belongs", StructuralFieldSettings::default()),
-        ]);
-
-        assert!(settings.rename_field(
-            &EntryAddress::new("refines").unwrap(),
-            &EntryAddress::new("prerequisite").unwrap()
-        ));
-
-        let fields = settings.fields().map(|(field, _)| field).collect::<Vec<_>>();
-        assert_eq!(fields, ["category", "prerequisite", "belongs"]);
-        assert_eq!(settings.fields().nth(1).map(|(_, settings)| settings.to.render), Some(true));
-        assert!(!settings.contains_field("refines"));
-        assert_eq!(
-            settings.entry_for_field("prerequisite"),
-            Some(&EntryAddress::new("refines").unwrap())
-        );
-    }
-
-    #[test]
     fn relations_track_entry_addresses() {
-        let mut settings = StructuralSettings::from_relations([(
+        let settings = StructuralSettings::from_relations([(
             "kind",
             EntryAddress::new("metadata.kind").unwrap(),
         )]);
 
         assert!(settings.contains_field("kind"));
-        assert!(settings.contains_entry(&EntryAddress::new("metadata.kind").unwrap()));
         assert_eq!(
             settings.entry_for_field("kind"),
             Some(&EntryAddress::new("metadata.kind").unwrap())
-        );
-        assert!(settings.rename_entry_reference(
-            &EntryAddress::new("metadata.kind").unwrap(),
-            &EntryAddress::new("metadata.type").unwrap()
-        ));
-        assert_eq!(
-            settings.entry_for_field("kind"),
-            Some(&EntryAddress::new("metadata.type").unwrap())
         );
     }
 

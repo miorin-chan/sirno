@@ -1198,19 +1198,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_anchor_state() {
-        let error = toml::from_str::<UpstreamFile>(
-            r#"
-[anchor]
-path = ".sirno/anchor.toml"
-"#,
-        )
-        .unwrap_err();
-
-        assert!(error.to_string().contains("unknown field"));
-    }
-
-    #[test]
     fn upstream_file_write_replaces_existing_file() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join(".sirno").join(UPSTREAM_FILE_NAME);

@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::entry::Entry;
 use crate::identifier::EntryAddress;
-use crate::meta::{MetaRegistry, validate_intrinsic_field_name};
-use crate::structural::{StructuralSettings, validate_structural_field_name};
+use crate::meta::{MetaRegistry, validate_meta_field_name};
+use crate::structural::StructuralSettings;
 
 const CATEGORY_FIELD: &str = "category";
 
@@ -53,7 +53,7 @@ impl CheckMode {
         let mut report = CheckReport::new();
         for entry in &entries {
             if entry.metadata.meta.is_intrinsic_field()
-                && validate_intrinsic_field_name(entry.id.as_str()).is_err()
+                && validate_meta_field_name(entry.id.as_str()).is_err()
             {
                 report.push(CheckDiagnostic {
                     severity,
@@ -64,7 +64,7 @@ impl CheckMode {
                 });
             }
             if entry.metadata.meta.is_structural_relation()
-                && validate_structural_field_name(entry.id.as_str()).is_err()
+                && validate_meta_field_name(entry.id.as_str()).is_err()
             {
                 report.push(CheckDiagnostic {
                     severity,

@@ -66,9 +66,8 @@ pub use crate::render::{
 };
 pub use crate::structural::{
     StructuralEdgeDirection, StructuralEdgeDirectionParseError, StructuralEdgeIndex,
-    StructuralEdgeSettings, StructuralFieldMap, StructuralFieldSettings, StructuralRelationMap,
-    StructuralRelationSettings, StructuralRenderMap, StructuralRenderSettings,
-    StructuralRippleSettings, StructuralSettings, StructuralTideSettings,
+    StructuralEdgeSettings, StructuralFieldMap, StructuralFieldSettings, StructuralRenderMap,
+    StructuralRenderSettings, StructuralRippleSettings, StructuralSettings, StructuralTideSettings,
 };
 pub use crate::tide::{
     Tide, TideEntrySnapshot, TideError, TideSource, TideStatus, TideWorkitem, TideWorkitemError,

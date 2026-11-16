@@ -116,7 +116,7 @@ impl MetaRegistry {
         for entry in entries {
             match entry.meta_type() {
                 | Ok(Some(EntryMetaType::Intrinsic))
-                    if validate_intrinsic_field_name(entry.id.as_str()).is_ok() =>
+                    if validate_meta_field_name(entry.id.as_str()).is_ok() =>
                 {
                     intrinsic_entries.push(entry.id.clone());
                 }
@@ -259,11 +259,6 @@ impl MetaRegistry {
         fs::write(path, source)
             .map_err(|source| MetaRegistryError::Write { path: path.to_path_buf(), source })
     }
-}
-
-/// Validate a metadata key that can be discovered as an intrinsic field.
-pub fn validate_intrinsic_field_name(field: &str) -> Result<(), MetaFieldNameError> {
-    validate_meta_field_name(field)
 }
 
 /// Validate a metadata key that can be discovered at the meta level.
