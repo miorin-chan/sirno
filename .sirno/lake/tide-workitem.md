@@ -23,6 +23,3 @@ The same tuple can be produced through the waterline, Anchor, or both.
 Full status output shows one workitem with its source list,
 such as `lake`, `anchor`, or both.
 The source list explains why the workitem exists without changing its identity.
-
-Entry addresses and link relation names cannot contain commas,
-so text output renders a workitem as `ripple,field,direction,neighbor` without ambiguity.

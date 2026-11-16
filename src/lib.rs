@@ -69,9 +69,7 @@ pub use crate::structural::{
     StructuralEdgeSettings, StructuralFieldMap, StructuralFieldSettings, StructuralRenderMap,
     StructuralRenderSettings, StructuralRippleSettings, StructuralSettings, StructuralTideSettings,
 };
-pub use crate::tide::{
-    Tide, TideEntrySnapshot, TideError, TideSource, TideStatus, TideWorkitem, TideWorkitemError,
-};
+pub use crate::tide::{Tide, TideEntrySnapshot, TideError, TideSource, TideStatus, TideWorkitem};
 pub use crate::upstream::{
     UPSTREAM_FILE_NAME, UpstreamCrystallizeReport, UpstreamError, UpstreamFile, UpstreamFileError,
     UpstreamGitCache, UpstreamLock, UpstreamLockMap, UpstreamStatus, UpstreamStatusReport,

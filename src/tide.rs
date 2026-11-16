@@ -6,7 +6,6 @@
 //! and the reviewer decides which listed entries need attention.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -30,8 +29,7 @@ pub enum TideSource {
 
 /// One dependency review suggestion.
 ///
-/// Invariant: the tuple `(ripple, field, direction, neighbor)` fully identifies the workitem,
-/// and `field` contains no comma or line break.
+/// Invariant: the tuple `(ripple, field, direction, neighbor)` fully identifies the workitem.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 // sirno:witness:tide-workitem:begin
 pub struct TideWorkitem {
@@ -46,22 +44,12 @@ pub struct TideWorkitem {
 }
 
 impl TideWorkitem {
-    /// Construct a validated workitem tuple.
+    /// Construct a workitem tuple.
     pub fn new(
         ripple: EntryAddress, field: impl Into<String>, direction: StructuralEdgeDirection,
         neighbor: EntryAddress,
-    ) -> Result<Self, TideWorkitemError> {
-        let field = field.into();
-        if field.is_empty() || field.contains('\n') || field.contains('\r') || field.contains(',') {
-            return Err(TideWorkitemError::InvalidField(field));
-        }
-        Ok(Self { ripple, field, direction, neighbor })
-    }
-}
-
-impl fmt::Display for TideWorkitem {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{},{},{},{}", self.ripple, self.field, self.direction, self.neighbor)
+    ) -> Self {
+        Self { ripple, field: field.into(), direction, neighbor }
     }
 }
 // sirno:witness:tide-workitem:end
@@ -183,7 +171,7 @@ impl Tide {
                             direction,
                             TideSource::Lake,
                             water_index.edge_targets(field, direction, &snapshot.entry),
-                        )?;
+                        );
                     }
                     if edge.ripple.anchor
                         && let Some(snapshot) = anchor_by_id.get(ripple)
@@ -195,7 +183,7 @@ impl Tide {
                             direction,
                             TideSource::Anchor,
                             anchor_index.edge_targets(field, direction, &snapshot.entry),
-                        )?;
+                        );
                     }
                 }
             }
@@ -229,11 +217,6 @@ impl Tide {
             .into_iter()
             .collect()
     }
-
-    /// Returns true when the current ripples produce no workitems.
-    pub fn is_clear(&self) -> bool {
-        self.statuses.is_empty()
-    }
 }
 
 fn snapshots_from_entries(entries: &[Entry]) -> Result<Vec<TideEntrySnapshot>, TideError> {
@@ -264,20 +247,11 @@ fn insert_workitems(
     sources_by_workitem: &mut BTreeMap<TideWorkitem, BTreeSet<TideSource>>, ripple: &EntryAddress,
     field: &str, direction: StructuralEdgeDirection, source: TideSource,
     neighbors: BTreeSet<EntryAddress>,
-) -> Result<(), TideError> {
+) {
     for neighbor in neighbors {
-        let workitem = TideWorkitem::new(ripple.clone(), field.to_owned(), direction, neighbor)?;
+        let workitem = TideWorkitem::new(ripple.clone(), field.to_owned(), direction, neighbor);
         sources_by_workitem.entry(workitem).or_default().insert(source);
     }
-    Ok(())
-}
-
-/// Error raised while constructing a workitem tuple.
-#[derive(Debug, Error)]
-pub enum TideWorkitemError {
-    /// A link relation cannot be used in a workitem tuple.
-    #[error("link relation must be non-empty and cannot contain comma or line breaks: {0}")]
-    InvalidField(String),
 }
 
 /// Error raised while deriving tide state.
@@ -289,9 +263,6 @@ pub enum TideError {
     /// Generated footer boundaries were malformed during normalization.
     #[error(transparent)]
     GeneratedLink(#[from] GeneratedLinkError),
-    /// Workitem construction failed.
-    #[error(transparent)]
-    Workitem(#[from] TideWorkitemError),
 }
 
 #[cfg(test)]
@@ -334,10 +305,25 @@ mod tests {
         new.metadata.push_structural_target("belongs", id("new-neighbor"));
 
         let tide = Tide::from_entries(&[old], &[new], &belongs_settings(true, true)).unwrap();
-        let workitems =
-            tide.statuses().iter().map(|status| status.workitem.to_string()).collect::<Vec<_>>();
+        let workitems = tide.statuses().iter().map(|status| &status.workitem).collect::<Vec<_>>();
 
-        assert_eq!(workitems, ["ripple,belongs,to,new-neighbor", "ripple,belongs,to,old-neighbor"]);
+        assert_eq!(
+            workitems,
+            [
+                &TideWorkitem::new(
+                    id("ripple"),
+                    "belongs",
+                    StructuralEdgeDirection::To,
+                    id("new-neighbor"),
+                ),
+                &TideWorkitem::new(
+                    id("ripple"),
+                    "belongs",
+                    StructuralEdgeDirection::To,
+                    id("old-neighbor"),
+                ),
+            ]
+        );
     }
 
     #[test]
@@ -361,9 +347,16 @@ mod tests {
 
         let tide = Tide::from_entries(&[old], &[new], &settings).unwrap();
 
-        let workitems =
-            tide.statuses().iter().map(|status| status.workitem.to_string()).collect::<Vec<_>>();
-        assert_eq!(workitems, ["ripple,belongs,to,new-neighbor"]);
+        let workitems = tide.statuses().iter().map(|status| &status.workitem).collect::<Vec<_>>();
+        assert_eq!(
+            workitems,
+            [&TideWorkitem::new(
+                id("ripple"),
+                "belongs",
+                StructuralEdgeDirection::To,
+                id("new-neighbor"),
+            )]
+        );
     }
 
     #[test]
@@ -397,10 +390,17 @@ mod tests {
             ),
         )]);
         let tide = Tide::from_entries(&[old, deleted_neighbor], &[new], &settings).unwrap();
-        let workitems =
-            tide.statuses().iter().map(|status| status.workitem.to_string()).collect::<Vec<_>>();
+        let workitems = tide.statuses().iter().map(|status| &status.workitem).collect::<Vec<_>>();
 
-        assert_eq!(workitems, ["ripple,belongs,to,deleted-neighbor"]);
+        assert_eq!(
+            workitems,
+            [&TideWorkitem::new(
+                id("ripple"),
+                "belongs",
+                StructuralEdgeDirection::To,
+                id("deleted-neighbor"),
+            )]
+        );
         assert!(tide.ripple_ids().contains(&id("deleted-neighbor")));
     }
 
@@ -423,14 +423,5 @@ mod tests {
             Tide::from_snapshots(&anchor, &waterline, &belongs_settings(true, true)).unwrap();
 
         assert!(tide.ripple_ids().contains(&id("owner")));
-    }
-
-    #[test]
-    fn workitem_rejects_comma_field() {
-        let error =
-            TideWorkitem::new(id("ripple"), "bad,field", StructuralEdgeDirection::To, id("n"))
-                .unwrap_err();
-
-        assert!(error.to_string().contains("comma"));
     }
 }
