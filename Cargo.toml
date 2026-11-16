@@ -7,6 +7,15 @@ license = "MIT OR Apache-2.0"
 documentation = "https://docs.rs/sirno"
 readme = "README.md"
 repository = "https://github.com/LighghtEeloo/sirno"
+include = [
+    "Cargo.toml",
+    "Cargo.lock",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "README.md",
+    "src/**",
+    ".sirno/lake/.artifacts/**",
+]
 
 [dependencies]
 anstream = "1.0.0"
