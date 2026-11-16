@@ -156,16 +156,6 @@ impl MetaRegistry {
         self.intrinsics.contains_key(field)
     }
 
-    /// Return true when an entry defines a discovered intrinsic field.
-    pub fn contains_intrinsic_entry(&self, entry: &EntryAddress) -> bool {
-        self.intrinsics.values().any(|defined| defined == entry)
-    }
-
-    /// Return the entry that defines one intrinsic metadata field.
-    pub fn intrinsic_entry_for_field(&self, field: &str) -> Option<&EntryAddress> {
-        self.intrinsics.get(field)
-    }
-
     /// Return registry entries defined inside one managed domain.
     pub fn only_domain(&self, domain: &EntryAtom) -> Self {
         Self {

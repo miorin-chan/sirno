@@ -1271,10 +1271,10 @@ impl ResolvedMist {
         let config = SirnoConfig::from_file(config_path)?;
         let name = name.unwrap_or_else(MistSpec::default_name);
         let spec_path = MistSpec::path_for_config(config_path, &name);
-        let spec = if name == MistSpec::default_name() && !spec_path.exists() {
-            MistSpec::default()
+        let spec = if name == MistSpec::default_name() {
+            MistSpec::default_for_config(config_path)?
         } else {
-            MistSpec::from_file(&spec_path)?
+            MistSpec::named_for_config(config_path, &name)?
         };
         let reservoir_path = resolve_lake_path(lake_path, config_path, &config);
         let reservoir_settings = entry_directory_check_settings(config_path, &config)?;

@@ -1076,17 +1076,6 @@ pub struct MistStatusResult {
     pub message: String,
 }
 
-impl MistStatusResult {
-    /// Return true when the projection has changed or blocked state.
-    pub fn has_ripples_or_blockers(&self) -> bool {
-        !self.changed_entries.is_empty()
-            || !self.stale_entries.is_empty()
-            || !self.missing_entries.is_empty()
-            || !self.staged_paths.is_empty()
-            || !self.manifest_present
-    }
-}
-
 /// JSON-ready mist intake result.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MistIntakeResult {
@@ -1113,7 +1102,7 @@ pub struct StructuralEdgeStatus {
     pub render: bool,
     /// Whether lake-side neighbors create tide workitems.
     pub ripple_lake: bool,
-    /// Whether accepted-baseline neighbors create tide workitems.
+    /// Whether Anchor-side neighbors create tide workitems.
     pub ripple_anchor: bool,
 }
 
@@ -1202,11 +1191,6 @@ impl StatusRequest {
     /// Build a compact status request.
     pub fn summary() -> Self {
         Self { show: StatusMode::Summary, mode: CheckMode::Review }
-    }
-
-    /// Build a full status request.
-    pub fn full() -> Self {
-        Self { show: StatusMode::Full, mode: CheckMode::Review }
     }
 }
 

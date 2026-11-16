@@ -19,7 +19,7 @@ use crate::entry::Entry;
 use crate::fingerprint::{FingerprintError, entry_fingerprint};
 use crate::identifier::{EntryAddress, EntryAtom, EntryAtomError};
 use crate::query::{EntryQuery, EntryStructuralMatcher, VagueEntryQuery};
-use crate::structural::{StructuralEdgeDirection, StructuralRenderSettings, StructuralSettings};
+use crate::structural::{StructuralRenderSettings, StructuralSettings};
 
 /// Directory below `.sirno/` that stores shared mist specs.
 pub const MIST_SPEC_DIR_NAME: &str = "mist";
@@ -251,15 +251,6 @@ impl MistSpec {
             .map_err(|source| MistError::Parse { path: path.to_path_buf(), source })?;
         trace!("sirno mist spec load end");
         Ok(spec)
-    }
-
-    /// Write this mist spec as complete TOML.
-    pub fn write(&self, path: impl AsRef<Path>) -> Result<(), MistError> {
-        let path = path.as_ref();
-        trace!("sirno mist spec write begin: path={}", path.display());
-        write_complete_file(path, &toml::to_string_pretty(self).map_err(MistError::Render)?)?;
-        trace!("sirno mist spec write end");
-        Ok(())
     }
 }
 
@@ -538,12 +529,10 @@ pub enum MistError {
     },
 }
 
-/// Ordered structural render map used in mist specs.
-pub type MistStructuralRenderMap = IndexMap<String, Vec<StructuralEdgeDirection>>;
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::structural::StructuralEdgeDirection;
 
     #[test]
     fn parses_mist_render_settings() {

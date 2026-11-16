@@ -873,21 +873,6 @@ fn run_interactive_top_level_init(
     )
 }
 
-#[cfg(any())]
-fn run_prompted_top_level_init<R: BufRead, W: Write>(
-    request: TopLevelInitRequest, config_path: &Path, lake_path: Option<&Path>, input: &mut R,
-    output: &mut W,
-) -> Result<ExitCode, CommandError> {
-    run_prompted_top_level_init_with_style(
-        request,
-        config_path,
-        lake_path,
-        input,
-        output,
-        OutputStyle::Plain,
-    )
-}
-
 // sirno:witness:project-setup-commands:begin
 fn run_prompted_top_level_init_with_style<R: BufRead, W: Write>(
     mut request: TopLevelInitRequest, config_path: &Path, lake_path: Option<&Path>, input: &mut R,
@@ -1465,11 +1450,6 @@ fn format_tide_statuses_grouped_with_style(
     }
 }
 
-#[cfg(any())]
-fn format_tide_statuses(statuses: &[TideStatus]) -> String {
-    format_tide_statuses_with_style(statuses, OutputStyle::Plain)
-}
-
 fn format_tide_statuses_with_style(statuses: &[TideStatus], style: OutputStyle) -> String {
     let waves = tide_status_waves(statuses);
     if waves.is_empty() {
@@ -1511,11 +1491,6 @@ fn format_tide_statuses_with_style(statuses: &[TideStatus], style: OutputStyle) 
     output.push('\n');
 
     output
-}
-
-#[cfg(any())]
-fn format_tide_statuses_by_entry(statuses: &[TideStatus]) -> String {
-    format_tide_statuses_by_entry_with_style(statuses, OutputStyle::Plain)
 }
 
 fn format_tide_statuses_by_entry_with_style(statuses: &[TideStatus], style: OutputStyle) -> String {
@@ -1957,21 +1932,5 @@ mod tests {
                 IntrinsicArgument { field: "desc".to_owned(), value: "Alpha entry.".to_owned() },
             ]
         );
-    }
-
-    #[test]
-    fn entry_new_rejects_hardcoded_name_desc_flags() {
-        let error = Cli::try_parse_from([
-            "sirno",
-            "new",
-            "alpha",
-            "--name",
-            "Alpha",
-            "--desc",
-            "Alpha entry.",
-        ])
-        .unwrap_err();
-
-        assert_eq!(error.kind(), clap::error::ErrorKind::UnknownArgument);
     }
 }

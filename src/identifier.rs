@@ -202,12 +202,6 @@ impl EntryAddress {
         &self.0
     }
 
-    /// Return the local atom in the final address segment.
-    pub fn local_atom(&self) -> EntryAtom {
-        EntryAtom::new(self.as_str().rsplit('.').next().expect("entry address is non-empty"))
-            .expect("entry address segment is valid")
-    }
-
     // sirno:witness:entry-domain:begin
     /// Return this address under a domain prefix.
     pub fn under_domain(&self, domain: &EntryAtom) -> Self {

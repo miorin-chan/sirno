@@ -57,7 +57,7 @@ pub use crate::mist::{
     DEFAULT_MIST_PROJECTION_PATH, MIST_MANIFEST_FILE_NAME, MIST_MANIFEST_SCHEMA,
     MIST_SPEC_DIR_NAME, MistError, MistManifest, MistManifestEntry, MistProjectionSettings,
     MistRenderSettings, MistSelectionSettings, MistSpec, MistStructuralFieldState,
-    MistStructuralRenderMap, MistStructuralStateFilter, MistStructuralTargetFilter,
+    MistStructuralStateFilter, MistStructuralTargetFilter,
 };
 pub use crate::query::{EntryQuery, EntryStructuralMatcher, EntryTextTerm, VagueEntryQuery};
 pub use crate::render::{
