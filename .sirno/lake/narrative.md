@@ -36,7 +36,6 @@ choose a base language,
 and move a reader through *entries* in an intentional order.
 This *lake*'s `introduction` is the first route through the model.
 The `methodology` is the working route for acting inside the *lake*.
-The `bootstrap-resolution` route walks the self-application problem to its answer.
 
 Long-form documents outside the *lake* are repo material.
 They may introduce terms once and trust them afterward,
