@@ -7,7 +7,6 @@ use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tracing::trace;
@@ -15,8 +14,8 @@ use tracing::trace;
 use crate::config::SIRNO_CONTROL_DIR_NAME;
 use crate::entry::Entry;
 use crate::fingerprint::{FingerprintError, entry_fingerprint};
-use crate::identifier::{EntryAddress, EntryAtom, EntryAtomError};
-use crate::query::{EntryQuery, EntryStructuralMatcher, VagueEntryQuery};
+use crate::identifier::{EntryAtom, EntryAtomError};
+use crate::query::{EntryQuery, StructuralFilter, StructuralStateFilter, VagueEntryQuery};
 use crate::structural::{StructuralRenderSettings, StructuralSettings};
 
 /// Directory below `.sirno/` that stores shared mist specs.
@@ -94,10 +93,10 @@ pub struct MistSelectionSettings {
     pub exact_terms: Vec<String>,
     /// Structural target filters.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub has: Vec<MistStructuralTargetFilter>,
+    pub has: Vec<StructuralFilter>,
     /// Structural state filters.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub is: Vec<MistStructuralStateFilter>,
+    pub is: Vec<StructuralStateFilter>,
 }
 
 impl MistSelectionSettings {
@@ -106,82 +105,15 @@ impl MistSelectionSettings {
         &self, entries: &'a [Entry], structural: &StructuralSettings,
     ) -> Result<Vec<&'a Entry>, MistError> {
         let vague_query = VagueEntryQuery::new().with_text_terms(self.terms.clone());
-        let mut exact_query = EntryQuery::new().with_text_terms(self.exact_terms.clone());
-        for (field, matchers) in self.structural_matchers_by_field(structural)? {
-            for matcher in matchers {
-                exact_query = exact_query.with_structural_matcher(field.clone(), matcher);
-            }
-        }
+        let exact_query = EntryQuery::new()
+            .with_text_terms(self.exact_terms.clone())
+            .with_structural_filters(&self.has, &self.is, structural)
+            .map_err(MistError::SelectStructuralField)?;
         let vague_matches = vague_query.select_entries(entries);
         Ok(exact_query.select_entries(vague_matches))
     }
-
-    fn structural_matchers_by_field(
-        &self, structural: &StructuralSettings,
-    ) -> Result<IndexMap<String, Vec<EntryStructuralMatcher>>, MistError> {
-        let mut matchers_by_field = IndexMap::<String, Vec<EntryStructuralMatcher>>::new();
-        for filter in &self.has {
-            if !structural.contains_field(&filter.field) {
-                return Err(MistError::SelectStructuralField(filter.field.clone()));
-            }
-            matchers_by_field
-                .entry(filter.field.clone())
-                .or_default()
-                .push(EntryStructuralMatcher::Targets(filter.targets.clone()));
-        }
-        for filter in &self.is {
-            if !structural.contains_field(&filter.field) {
-                return Err(MistError::SelectStructuralField(filter.field.clone()));
-            }
-            matchers_by_field
-                .entry(filter.field.clone())
-                .or_default()
-                .push(mist_structural_state_to_matcher(filter.state));
-        }
-        Ok(matchers_by_field)
-    }
 }
 // sirno:witness:mist:end
-
-/// Structural target filter stored in a mist spec.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MistStructuralTargetFilter {
-    /// Link relation name.
-    pub field: String,
-    /// Accepted target entry addresses for this relation.
-    pub targets: Vec<EntryAddress>,
-}
-
-/// Structural state filter stored in a mist spec.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MistStructuralStateFilter {
-    /// Link relation name.
-    pub field: String,
-    /// Accepted state for this relation.
-    pub state: MistStructuralFieldState,
-}
-
-/// Structural link state matched by a mist selector.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum MistStructuralFieldState {
-    /// The relation is present with any target count.
-    Present,
-    /// The relation is present with no targets.
-    Empty,
-    /// The relation is absent.
-    Missing,
-}
-
-fn mist_structural_state_to_matcher(state: MistStructuralFieldState) -> EntryStructuralMatcher {
-    match state {
-        | MistStructuralFieldState::Present => EntryStructuralMatcher::Present,
-        | MistStructuralFieldState::Empty => EntryStructuralMatcher::Empty,
-        | MistStructuralFieldState::Missing => EntryStructuralMatcher::Missing,
-    }
-}
 
 /// A shared mist spec stored below `.sirno/mist/`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

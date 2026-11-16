@@ -15,9 +15,13 @@ use crate::surface::output::{
     format_query_json, query_result_records,
 };
 use crate::{
-    Anchor, CheckMode, EntryAddress, EntryAddressError, EntryAtom, EntryDirectoryReport,
-    EntryIntrinsicFields, EntryStructuralMatcher, GenLinkDirectoryReport, MetaFieldRecord,
-    StructuralEdgeSettings, Tide, TideStatus, UpstreamSettings, WitnessRecord,
+    Anchor, CheckMode, EntryAddress, EntryAtom, EntryDirectoryReport, EntryIntrinsicFields,
+    GenLinkDirectoryReport, MetaFieldRecord, StructuralEdgeSettings, Tide, TideStatus,
+    UpstreamSettings, WitnessRecord,
+};
+pub use crate::{
+    StructuralFieldState, StructuralFilter, StructuralFilterParseError, StructuralStateFilter,
+    StructuralStateFilterParseError,
 };
 
 /// Shared human-or-JSON output renderer.
@@ -275,135 +279,6 @@ pub enum QueryColumnsParseError {
     /// The list contains a separator without a column.
     #[error("query columns contain an empty column")]
     EmptyColumn,
-}
-
-/// Structural link query filter parsed from `FIELD=ENTRY_ADDRESS[,ENTRY_ADDRESS]`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StructuralFilter {
-    /// Link relation name.
-    pub field: String,
-    /// Accepted target entry addresses for this relation.
-    pub targets: Vec<EntryAddress>,
-}
-
-impl FromStr for StructuralFilter {
-    type Err = StructuralFilterParseError;
-
-    fn from_str(raw: &str) -> Result<Self, Self::Err> {
-        let Some((field, targets)) = raw.split_once('=') else {
-            return Err(StructuralFilterParseError::MissingEquals);
-        };
-        let field = field.trim();
-        if field.is_empty() {
-            return Err(StructuralFilterParseError::EmptyField);
-        }
-        let targets = parse_structural_filter_targets(targets)?;
-        Ok(Self { field: field.to_owned(), targets })
-    }
-}
-
-fn parse_structural_filter_targets(
-    raw: &str,
-) -> Result<Vec<EntryAddress>, StructuralFilterParseError> {
-    let mut targets = Vec::new();
-    for raw_target in raw.split(',') {
-        let target = raw_target.trim();
-        if target.is_empty() {
-            return Err(StructuralFilterParseError::EmptyTarget);
-        }
-        targets.push(EntryAddress::new(target)?);
-    }
-    Ok(targets)
-}
-
-/// Error raised while parsing one structural link query filter.
-#[derive(Debug, Error)]
-pub enum StructuralFilterParseError {
-    /// The argument does not contain the field-target separator.
-    #[error("expected FIELD=ENTRY_ADDRESS[,ENTRY_ADDRESS]")]
-    MissingEquals,
-    /// The link relation name is empty.
-    #[error("link relation name must not be empty")]
-    EmptyField,
-    /// The target entry address list contains a separator without a target.
-    #[error("structural filter contains an empty target")]
-    EmptyTarget,
-    /// A target entry address is invalid.
-    #[error(transparent)]
-    EntryAddress(#[from] EntryAddressError),
-}
-
-/// Structural link state filter parsed from `FIELD=STATE`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StructuralStateFilter {
-    /// Link relation name.
-    pub field: String,
-    /// Accepted state for this relation.
-    pub state: StructuralFieldState,
-}
-
-impl FromStr for StructuralStateFilter {
-    type Err = StructuralStateFilterParseError;
-
-    fn from_str(raw: &str) -> Result<Self, Self::Err> {
-        let Some((field, state)) = raw.split_once('=') else {
-            return Err(StructuralStateFilterParseError::MissingEquals);
-        };
-        let field = field.trim();
-        if field.is_empty() {
-            return Err(StructuralStateFilterParseError::EmptyField);
-        }
-        Ok(Self { field: field.to_owned(), state: state.trim().parse()? })
-    }
-}
-
-/// Structural link state matched by `sirno query --is`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum StructuralFieldState {
-    /// The relation is present with any target count.
-    Present,
-    /// The relation is present with no targets.
-    Empty,
-    /// The relation is absent.
-    Missing,
-}
-
-impl FromStr for StructuralFieldState {
-    type Err = StructuralStateFilterParseError;
-
-    fn from_str(raw: &str) -> Result<Self, Self::Err> {
-        match raw {
-            | "present" => Ok(Self::Present),
-            | "empty" => Ok(Self::Empty),
-            | "missing" => Ok(Self::Missing),
-            | state => Err(StructuralStateFilterParseError::UnknownState(state.to_owned())),
-        }
-    }
-}
-
-impl From<StructuralFieldState> for EntryStructuralMatcher {
-    fn from(value: StructuralFieldState) -> Self {
-        match value {
-            | StructuralFieldState::Present => Self::Present,
-            | StructuralFieldState::Empty => Self::Empty,
-            | StructuralFieldState::Missing => Self::Missing,
-        }
-    }
-}
-
-/// Error raised while parsing one structural query state filter.
-#[derive(Debug, Error)]
-pub enum StructuralStateFilterParseError {
-    /// The argument does not contain the field-state separator.
-    #[error("expected FIELD=present, FIELD=empty, or FIELD=missing")]
-    MissingEquals,
-    /// The link relation name is empty.
-    #[error("link relation name must not be empty")]
-    EmptyField,
-    /// The structural link state is not recognized.
-    #[error("unknown structural link state `{0}`; expected present, empty, or missing")]
-    UnknownState(String),
 }
 
 /// Entry query request shared by CLI and tool callers.

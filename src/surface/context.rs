@@ -21,9 +21,9 @@ use crate::surface::dto::{
     QueryColumnSelection, QueryColumns, QueryRequest, QueryResponse, QueryResults, QueryRun,
     RenderResult, RgRequest, RgResult, SkillResourceContext, SkillWrapperRecord,
     SkillWrapperResult, StatusBlockers, StatusCheckPolicy, StatusRequest, StatusResult,
-    StructuralEdgeStatus, StructuralFieldStatus, StructuralFilter, StructuralStateFilter,
-    StructuralTarget, TideReport, TideStatusMode, TideStatusResult, UpstreamAddRequest,
-    UpstreamCrystallizeRequest, WitnessRecordResult, WitnessResult,
+    StructuralEdgeStatus, StructuralFieldStatus, StructuralTarget, TideReport, TideStatusMode,
+    TideStatusResult, UpstreamAddRequest, UpstreamCrystallizeRequest, WitnessRecordResult,
+    WitnessResult,
 };
 use crate::surface::error::CommandError;
 use crate::surface::output::{display_path, display_paths, output_path, query_result_rows};
@@ -31,11 +31,11 @@ use crate::surface::rg::{RgPreprocessorLink, resolve_lake_path_for_rg};
 use crate::{
     CONFIG_FILE_NAME, CheckMode, Entry, EntryAddress, EntryArtifactPath, EntryAtom, EntryDirectory,
     EntryDirectoryCheckSettings, EntryDirectoryError, EntryDirectoryReport, EntryIntrinsicFields,
-    EntryMetadata, EntryParseError, EntryQuery, EntryStructuralMatcher, GenLinkDirectoryReport,
-    GeneratedLinkBody, GitWorktree, MetaFile, MetaRegistry, MistManifest, MistManifestEntry,
-    MistRenderSettings, MistSpec, SIRNO_CONTROL_DIR_NAME, SirnoConfig, StructuralEdgeIndex,
-    StructuralSettings, Tide, TideEntrySnapshot, UpstreamCrystallizeReport, UpstreamFile,
-    UpstreamGitCache, UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord,
+    EntryMetadata, EntryParseError, EntryQuery, GenLinkDirectoryReport, GeneratedLinkBody,
+    GitWorktree, MetaFile, MetaRegistry, MistManifest, MistManifestEntry, MistRenderSettings,
+    MistSpec, SIRNO_CONTROL_DIR_NAME, SirnoConfig, StructuralEdgeIndex, StructuralSettings, Tide,
+    TideEntrySnapshot, UpstreamCrystallizeReport, UpstreamFile, UpstreamGitCache,
+    UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord,
 };
 
 #[derive(Clone, Debug)]
@@ -116,12 +116,10 @@ impl SurfaceContext {
         }
 
         let vague_query = VagueEntryQuery::new().with_text_terms(request.terms);
-        let filtered_query = entry_query_from_filters(
-            EntryQuery::new().with_text_terms(request.exact_terms),
-            request.has,
-            request.is,
-            structural,
-        )?;
+        let filtered_query = EntryQuery::new()
+            .with_text_terms(request.exact_terms)
+            .with_structural_filters(&request.has, &request.is, structural)
+            .map_err(CommandError::UndefinedStructuralField)?;
         let vague_matches = vague_query.select_entries(report.entries());
         let matches = filtered_query.select_entries(vague_matches);
         let rows = query_result_rows(&report, &matches, &columns)?;
@@ -1741,18 +1739,6 @@ pub(crate) fn resolve_lake_directory(
     Ok((config.resolve_lake(config_path), entry_directory_check_settings(config_path, &config)?))
 }
 
-pub(crate) fn entry_query_from_filters(
-    mut query: EntryQuery, filters: Vec<StructuralFilter>, states: Vec<StructuralStateFilter>,
-    structural: &StructuralSettings,
-) -> Result<EntryQuery, CommandError> {
-    for (field, matchers) in structural_matchers_by_field(filters, states, structural)? {
-        for matcher in matchers {
-            query = query.with_structural_matcher(field.clone(), matcher);
-        }
-    }
-    Ok(query)
-}
-
 fn validate_query_columns(
     columns: QueryColumns, meta: &MetaRegistry, structural: &StructuralSettings,
 ) -> Result<QueryColumns, CommandError> {
@@ -1773,29 +1759,6 @@ fn query_column_options(meta: &MetaRegistry, structural: &StructuralSettings) ->
         structural.fields().map(|(field, _)| QueryColumn::Field { field: field.to_owned() }),
     );
     QueryColumns::new(columns)
-}
-
-fn structural_matchers_by_field(
-    filters: Vec<StructuralFilter>, states: Vec<StructuralStateFilter>,
-    structural: &StructuralSettings,
-) -> Result<IndexMap<String, Vec<EntryStructuralMatcher>>, CommandError> {
-    let mut matchers_by_field = IndexMap::<String, Vec<EntryStructuralMatcher>>::new();
-    for filter in filters {
-        if !structural.contains_field(&filter.field) {
-            return Err(CommandError::UndefinedStructuralField(filter.field));
-        }
-        matchers_by_field
-            .entry(filter.field)
-            .or_default()
-            .push(EntryStructuralMatcher::Targets(filter.targets));
-    }
-    for state in states {
-        if !structural.contains_field(&state.field) {
-            return Err(CommandError::UndefinedStructuralField(state.field));
-        }
-        matchers_by_field.entry(state.field).or_default().push(state.state.into());
-    }
-    Ok(matchers_by_field)
 }
 
 fn structural_targets_by_target(
