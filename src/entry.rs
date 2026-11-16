@@ -5,7 +5,6 @@
 //! The metadata block carries structure that tools read exactly.
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
 use serde_yaml::{Mapping, Value};
 use thiserror::Error;
 
@@ -197,15 +196,6 @@ impl RawEntry {
         parse_flat_meta_type_value(self.metadata.get(Value::String(META_TYPE_FIELD.to_owned())))
     }
 
-    /// Return Sirno-managed metadata without resolving intrinsic or structural fields.
-    pub fn entry_meta(&self) -> Result<EntryMeta, EntryParseError> {
-        let mut mapping = self.metadata.clone();
-        let mut meta = take_entry_meta(&mut mapping)?;
-        meta.entry_type = take_flat_meta_type(&mut mapping)?;
-        meta.tide = take_flat_structural_tide_settings(&mut mapping, meta.entry_type)?;
-        Ok(meta)
-    }
-
     /// Convert this raw entry into typed entry data using discovered meta knowledge.
     pub fn into_entry(self, registry: &MetaRegistry) -> Result<Entry, EntryParseError> {
         let metadata = EntryMetadata::from_mapping(self.metadata, registry)?;
@@ -266,20 +256,7 @@ impl EntryMetadata {
     }
     // sirno:witness:metadata:end
 
-    /// Parse metadata from YAML source without surrounding `---` sentinels.
     // sirno:witness:metadata:begin
-    pub fn from_yaml_source(source: &str) -> Result<Self, EntryParseError> {
-        Self::from_yaml_source_with_registry(source, &MetaRegistry::new())
-    }
-
-    /// Parse metadata from YAML source with a discovered meta registry.
-    pub fn from_yaml_source_with_registry(
-        source: &str, registry: &MetaRegistry,
-    ) -> Result<Self, EntryParseError> {
-        let mapping = parse_metadata_mapping(source)?;
-        Self::from_mapping(mapping, registry)
-    }
-
     pub(crate) fn from_mapping(
         mut mapping: Mapping, registry: &MetaRegistry,
     ) -> Result<Self, EntryParseError> {
@@ -290,9 +267,9 @@ impl EntryMetadata {
             intrinsic.insert(field.to_owned(), value);
         }
 
-        let mut meta = take_entry_meta(&mut mapping)?;
-        meta.entry_type = take_flat_meta_type(&mut mapping)?;
-        meta.tide = take_flat_structural_tide_settings(&mut mapping, meta.entry_type)?;
+        let entry_type = take_flat_meta_type(&mut mapping)?;
+        let tide = take_flat_structural_tide_settings(&mut mapping, entry_type)?;
+        let meta = EntryMeta { entry_type, tide };
         let structural = take_structural_fields(mapping)?;
 
         Ok(Self { intrinsic, meta, structural })
@@ -446,8 +423,6 @@ impl EntryParseError {
             | Self::Yaml(_) => "entry.metadata.yaml",
             | Self::MetadataMustBeMapping => "entry.metadata.mapping",
             | Self::MetadataKeyMustBeString => "entry.metadata.key",
-            | Self::MetaMustBeMapping => "entry.metadata.meta.mapping",
-            | Self::MetaKeyMustBeString => "entry.metadata.meta.key",
             | Self::UnknownMetaField(_) => "entry.metadata.meta.unknown",
             | Self::InvalidMetaType => "entry.metadata.meta.type",
             | Self::StructuralTideWithoutType(_) => "entry.metadata.tide.type",
@@ -499,7 +474,7 @@ impl EntryParseError {
 /// Sirno-managed metadata for one entry.
 ///
 /// Empty managed metadata is omitted from rendered entry frontmatter.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EntryMeta {
     /// Entry role for Sirno-managed flat metadata.
     pub entry_type: Option<EntryMetaType>,
@@ -525,8 +500,7 @@ impl EntryMeta {
 }
 
 /// Sirno-managed entry type stored in the flat `meta.type` field.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryMetaType {
     /// Entry defines one structural relation.
     Structural,
@@ -690,24 +664,6 @@ fn take_structural_fields(mapping: Mapping) -> Result<EntryStructuralFields, Ent
     Ok(structural)
 }
 
-fn take_entry_meta(mapping: &mut Mapping) -> Result<EntryMeta, EntryParseError> {
-    let Some(value) = mapping.shift_remove(Value::String(META_FIELD.to_owned())) else {
-        return Ok(EntryMeta::default());
-    };
-    let Value::Mapping(meta_mapping) = value else {
-        return Err(EntryParseError::MetaMustBeMapping);
-    };
-
-    if let Some((key, _)) = meta_mapping.into_iter().next() {
-        let Value::String(field) = key else {
-            return Err(EntryParseError::MetaKeyMustBeString);
-        };
-        return Err(EntryParseError::UnknownMetaField(field));
-    }
-
-    Ok(EntryMeta::default())
-}
-
 fn parse_id_list(field: String, value: Value) -> Result<Vec<EntryAddress>, EntryParseError> {
     let Value::Sequence(values) = value else {
         return Err(EntryParseError::FieldMustBeList(field));
@@ -752,7 +708,9 @@ fn take_flat_structural_tide_settings(
     let keys = mapping
         .keys()
         .filter_map(|key| match key {
-            | Value::String(field) if field.starts_with("meta.") => Some(field.clone()),
+            | Value::String(field) if field == META_FIELD || field.starts_with("meta.") => {
+                Some(field.clone())
+            }
             | _ => None,
         })
         .collect::<Vec<_>>();
@@ -770,18 +728,15 @@ fn parse_flat_structural_tide_field(
     settings: &mut Option<StructuralTideSettings>, field: &str, value: Value,
     entry_type: Option<EntryMetaType>,
 ) -> Result<(), EntryParseError> {
-    let meta_field =
-        field.strip_prefix("meta.").expect("flat structural tide field has meta prefix");
-    let parts = meta_field.split('.').collect::<Vec<_>>();
-    match parts.as_slice() {
-        | ["ripple", line @ ("lake" | "anchor")] => {
+    match field {
+        | META_RIPPLE_LAKE_FIELD | META_RIPPLE_ANCHOR_FIELD => {
             if entry_type != Some(EntryMetaType::Structural) {
                 return Err(EntryParseError::StructuralTideWithoutType(field.to_owned()));
             }
             for direction in parse_tide_direction_list_field(field, value)? {
                 set_structural_tide_setting(
                     settings.get_or_insert_with(StructuralTideSettings::default),
-                    line,
+                    field,
                     direction,
                     true,
                 );
@@ -789,7 +744,7 @@ fn parse_flat_structural_tide_field(
             settings.get_or_insert_with(StructuralTideSettings::default);
             Ok(())
         }
-        | _ => Err(EntryParseError::UnknownMetaField(meta_field.to_owned())),
+        | _ => Err(EntryParseError::UnknownMetaField(field.to_owned())),
     }
 }
 
@@ -816,7 +771,7 @@ fn parse_tide_direction_list_field(
 }
 
 fn set_structural_tide_setting(
-    settings: &mut StructuralTideSettings, line: &str, direction: StructuralEdgeDirection,
+    settings: &mut StructuralTideSettings, field: &str, direction: StructuralEdgeDirection,
     enabled: bool,
 ) {
     let ripple = match direction {
@@ -824,10 +779,10 @@ fn set_structural_tide_setting(
         | StructuralEdgeDirection::From => &mut settings.from,
         | StructuralEdgeDirection::Clique => &mut settings.clique,
     };
-    match line {
-        | "lake" => ripple.lake = enabled,
-        | "anchor" => ripple.anchor = enabled,
-        | _ => unreachable!("line was parsed before setting tide value"),
+    match field {
+        | META_RIPPLE_LAKE_FIELD => ripple.lake = enabled,
+        | META_RIPPLE_ANCHOR_FIELD => ripple.anchor = enabled,
+        | _ => unreachable!("field was parsed before setting tide value"),
     }
 }
 
@@ -891,14 +846,14 @@ fn render_flat_meta_type(out: &mut String, entry_type: EntryMetaType) {
 fn render_flat_structural_tide_settings(out: &mut String, settings: &StructuralTideSettings) {
     render_flat_structural_tide_line(
         out,
-        "lake",
+        META_RIPPLE_LAKE_FIELD,
         settings.to.lake,
         settings.from.lake,
         settings.clique.lake,
     );
     render_flat_structural_tide_line(
         out,
-        "anchor",
+        META_RIPPLE_ANCHOR_FIELD,
         settings.to.anchor,
         settings.from.anchor,
         settings.clique.anchor,
@@ -906,10 +861,9 @@ fn render_flat_structural_tide_settings(out: &mut String, settings: &StructuralT
 }
 
 fn render_flat_structural_tide_line(
-    out: &mut String, line: &str, to: bool, from: bool, clique: bool,
+    out: &mut String, field: &str, to: bool, from: bool, clique: bool,
 ) {
-    out.push_str("meta.ripple.");
-    out.push_str(line);
+    out.push_str(field);
     out.push_str(": [");
     let mut first = true;
     for (direction, enabled) in [("to", to), ("from", from), ("clique", clique)] {
@@ -952,14 +906,8 @@ pub enum EntryParseError {
     /// Metadata keys must be strings.
     #[error("entry metadata keys must be strings")]
     MetadataKeyMustBeString,
-    /// The managed meta field must be a YAML mapping.
-    #[error("metadata field `meta` must be a mapping")]
-    MetaMustBeMapping,
-    /// Managed meta keys must be strings.
-    #[error("metadata field `meta` keys must be strings")]
-    MetaKeyMustBeString,
     /// A managed meta field is not supported.
-    #[error("unknown Sirno-managed metadata field `meta.{0}`")]
+    #[error("unknown Sirno-managed metadata field `{0}`")]
     UnknownMetaField(String),
     /// The flat meta type field has an invalid value.
     #[error("metadata field `meta.type` must be \"structural\" or \"intrinsic\"")]
@@ -1360,83 +1308,21 @@ meta.ripple.anchor: [\"from\"]
     }
 
     #[test]
-    fn rejects_non_mapping_meta() {
-        let source = "\
+    fn rejects_unknown_meta_fields() {
+        for field_line in ["meta: true", "meta.owner: sirno"] {
+            let source = format!(
+                "\
 ---
 name: Bad
 desc: Bad meta.
-meta: true
+{field_line}
 ---
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(matches!(error, EntryParseError::MetaMustBeMapping));
-    }
-
-    #[test]
-    fn rejects_unknown_meta_field() {
-        let source = "\
----
-name: Bad
-desc: Bad meta.
-meta:
-  owner: sirno
----
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(matches!(error, EntryParseError::UnknownMetaField(field) if field == "owner"));
-    }
-
-    #[test]
-    fn rejects_old_structural_tide_block() {
-        let source = "\
----
-name: Bad
-desc: Bad tide metadata.
-meta:
-  structural: {}
----
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(matches!(error, EntryParseError::UnknownMetaField(field) if field == "structural"));
-    }
-
-    #[test]
-    fn rejects_old_dotted_tide_field() {
-        let source = "\
----
-name: Bad
-desc: Bad tide metadata.
-meta.ripple.lake.to: true
----
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(
-            matches!(error, EntryParseError::UnknownMetaField(field) if field == "ripple.lake.to")
-        );
-    }
-
-    #[test]
-    fn rejects_old_flat_tide_field() {
-        let source = "\
----
-name: Bad
-desc: Bad tide metadata.
-meta.type: \"structural\"
-meta.lake: [\"to\"]
----
-";
-
-        let error = parse_entry(source).unwrap_err();
-
-        assert!(matches!(error, EntryParseError::UnknownMetaField(field) if field == "lake"));
+"
+            );
+            let error = parse_entry(&source).unwrap_err();
+            let expected = field_line.split(':').next().unwrap();
+            assert!(matches!(error, EntryParseError::UnknownMetaField(field) if field == expected));
+        }
     }
 
     #[test]
