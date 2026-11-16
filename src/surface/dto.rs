@@ -15,9 +15,9 @@ use crate::surface::output::{
     format_query_json, query_result_records,
 };
 use crate::{
-    Anchor, CheckMode, EntryAddress, EntryAtom, EntryDirectoryReport, EntryIntrinsicFields,
+    Anchor, CheckMode, EntryAddress, EntryDirectoryReport, EntryIntrinsicFields,
     GenLinkDirectoryReport, MetaFieldRecord, StructuralEdgeSettings, Tide, TideStatus,
-    UpstreamSettings, WitnessRecord,
+    WitnessRecord,
 };
 pub use crate::{
     StructuralFieldState, StructuralFilter, StructuralFilterParseError, StructuralStateFilter,
@@ -83,26 +83,6 @@ pub struct ConfigCommentResult {
     pub missing_comments: Vec<String>,
     /// Human-readable summary.
     pub message: String,
-}
-
-/// Request to add or replace one upstream declaration.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UpstreamAddRequest {
-    /// Glacier domain.
-    pub domain: EntryAtom,
-    /// Upstream settings to write.
-    pub settings: UpstreamSettings,
-}
-
-/// Request to crystallize or update glacier domains.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
-pub struct UpstreamCrystallizeRequest {
-    /// Selected glacier domains. Empty means every upstream.
-    #[serde(default)]
-    pub domains: Vec<EntryAtom>,
-    /// Use only the existing lock state and cache.
-    #[serde(default)]
-    pub locked: bool,
 }
 
 /// Query output column list.

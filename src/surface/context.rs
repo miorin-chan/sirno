@@ -22,8 +22,7 @@ use crate::surface::dto::{
     RenderResult, RgRequest, RgResult, SkillResourceContext, SkillWrapperRecord,
     SkillWrapperResult, StatusBlockers, StatusCheckPolicy, StatusRequest, StatusResult,
     StructuralEdgeStatus, StructuralFieldStatus, StructuralTarget, TideReport, TideStatusMode,
-    TideStatusResult, UpstreamAddRequest, UpstreamCrystallizeRequest, WitnessRecordResult,
-    WitnessResult,
+    TideStatusResult, WitnessRecordResult, WitnessResult,
 };
 use crate::surface::error::CommandError;
 use crate::surface::output::{display_path, display_paths, output_path, query_result_rows};
@@ -34,32 +33,24 @@ use crate::{
     EntryMetadata, EntryParseError, EntryQuery, GenLinkDirectoryReport, GeneratedLinkBody,
     GitWorktree, MetaFile, MetaRegistry, MistManifest, MistManifestEntry, MistRenderSettings,
     MistSpec, SIRNO_CONTROL_DIR_NAME, SirnoConfig, StructuralEdgeIndex, StructuralSettings, Tide,
-    TideEntrySnapshot, UpstreamCrystallizeReport, UpstreamFile, UpstreamGitCache,
-    UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord, plural,
+    TideEntrySnapshot, VagueEntryQuery, WitnessCheckSettings, WitnessRecord, plural,
 };
 
 #[derive(Clone, Debug)]
 pub struct SurfaceContext {
     config_path: PathBuf,
     lake_path: Option<PathBuf>,
-    upstream_store_path: Option<PathBuf>,
 }
 
 impl SurfaceContext {
     /// Create a context rooted at one Sirno config path.
     pub fn new(config_path: impl Into<PathBuf>) -> Self {
-        Self { config_path: config_path.into(), lake_path: None, upstream_store_path: None }
+        Self { config_path: config_path.into(), lake_path: None }
     }
 
     /// Override the Sirno Lake path used by lake-backed operations.
     pub fn with_lake_path(mut self, lake_path: impl Into<PathBuf>) -> Self {
         self.lake_path = Some(lake_path.into());
-        self
-    }
-
-    /// Override the upstream Git cache root.
-    pub fn with_upstream_store_path(mut self, path: impl Into<PathBuf>) -> Self {
-        self.upstream_store_path = Some(path.into());
         self
     }
 
@@ -359,120 +350,6 @@ impl SurfaceContext {
         })
     }
 
-    // sirno:witness:upstream:begin
-    /// Add or replace one upstream and crystallize it.
-    pub fn upstream_add(
-        &self, request: UpstreamAddRequest,
-    ) -> Result<UpstreamCrystallizeReport, CommandError> {
-        let mut config = SirnoConfig::from_file(&self.config_path)?;
-        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
-        settings.render = false;
-        settings.witness = None;
-        config.upstreams.insert(request.domain.clone(), request.settings);
-        config.validate_for_file(&self.config_path)?;
-        let lake_path = resolve_lake_path(self.lake_path.as_deref(), &self.config_path, &config);
-        EntryDirectory::new(lake_path).ensure_glacier_replaceable(&request.domain, &settings)?;
-        config.write(&self.config_path)?;
-        self.upstream_crystallize(UpstreamCrystallizeRequest {
-            domains: vec![request.domain],
-            locked: false,
-        })
-    }
-
-    /// Remove one upstream declaration and its glacier.
-    pub fn upstream_remove(
-        &self, domain: crate::EntryAtom,
-    ) -> Result<UpstreamCrystallizeReport, CommandError> {
-        let mut config = SirnoConfig::from_file(&self.config_path)?;
-        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
-        settings.render = false;
-        settings.witness = None;
-        if config.remove_upstream(&domain).is_none() {
-            return Err(crate::UpstreamError::UnknownDomain(domain).into());
-        }
-        config.write(&self.config_path)?;
-        let lake = EntryDirectory::new(resolve_lake_path(
-            self.lake_path.as_deref(),
-            &self.config_path,
-            &config,
-        ));
-        let report = lake.replace_glacier(&domain, &[], &[], &settings)?;
-        let upstream_path = UpstreamFile::path_for_config(&self.config_path);
-        let mut upstream_file =
-            UpstreamFile::from_file_if_exists(&upstream_path)?.unwrap_or_default();
-        upstream_file.upstreams.shift_remove(&domain);
-        write_upstream_file_or_remove(&upstream_path, &upstream_file)?;
-        Ok(UpstreamCrystallizeReport {
-            ok: true,
-            domains: vec![domain.to_string()],
-            changed_paths: display_paths(report.changed_paths()),
-            message: format!("removed upstream {domain}"),
-        })
-    }
-
-    /// Crystallize configured upstream lakes into glaciers.
-    pub fn upstream_crystallize(
-        &self, request: UpstreamCrystallizeRequest,
-    ) -> Result<UpstreamCrystallizeReport, CommandError> {
-        let config = SirnoConfig::from_file(&self.config_path)?;
-        let lake_path = resolve_lake_path(self.lake_path.as_deref(), &self.config_path, &config);
-        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
-        settings.render = false;
-        settings.witness = None;
-        let upstream_path = UpstreamFile::path_for_config(&self.config_path);
-        let mut upstream_file =
-            UpstreamFile::from_file_if_exists(&upstream_path)?.unwrap_or_default();
-        let cache = self.upstream_cache()?;
-        let directory = EntryDirectory::new(&lake_path);
-        let (mut report, _) =
-            crate::upstream::crystallize_upstreams(crate::upstream::CrystallizeUpstreams {
-                config_path: &self.config_path,
-                config: &config,
-                upstream_file: &mut upstream_file,
-                lake: &directory,
-                settings: &settings,
-                cache: &cache,
-                domains: &request.domains,
-                locked: request.locked,
-            })?;
-        write_upstream_file_or_remove(&upstream_path, &upstream_file)?;
-        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
-        settings.witness = None;
-        let render = directory.generate_links_with_check_settings(&settings)?;
-        report.changed_paths.extend(display_paths(render.changed_paths()));
-        report.changed_paths.sort();
-        report.changed_paths.dedup();
-        Ok(report)
-    }
-
-    /// Update upstream locks and glaciers.
-    pub fn upstream_update(
-        &self, domains: Vec<crate::EntryAtom>,
-    ) -> Result<UpstreamCrystallizeReport, CommandError> {
-        self.upstream_crystallize(UpstreamCrystallizeRequest { domains, locked: false })
-    }
-
-    /// Return upstream status.
-    pub fn upstream_status(&self) -> Result<UpstreamStatusReport, CommandError> {
-        let config = SirnoConfig::from_file(&self.config_path)?;
-        let upstream_file =
-            UpstreamFile::from_file_if_exists(UpstreamFile::path_for_config(&self.config_path))?;
-        let cache = self.upstream_cache()?;
-        let lake_path = resolve_lake_path(self.lake_path.as_deref(), &self.config_path, &config);
-        let mut settings = entry_directory_check_settings(&self.config_path, &config)?;
-        settings.render = false;
-        settings.witness = None;
-        let lake = EntryDirectory::new(lake_path);
-        Ok(crate::upstream::upstream_status(
-            &self.config_path,
-            &config,
-            upstream_file.as_ref(),
-            &cache,
-            Some((&lake, &settings)),
-        )?)
-    }
-    // sirno:witness:upstream:end
-
     // sirno:witness:project-config:begin
     /// Check whether `Sirno.toml` contains every canonical config comment.
     pub fn config_comments_check(&self) -> Result<ConfigCommentResult, CommandError> {
@@ -745,13 +622,6 @@ impl SurfaceContext {
         Ok(result)
     }
     // sirno:witness:agent-skills:end
-
-    fn upstream_cache(&self) -> Result<UpstreamGitCache, CommandError> {
-        Ok(match &self.upstream_store_path {
-            | Some(path) => UpstreamGitCache::new(path),
-            | None => UpstreamGitCache::default_global()?,
-        })
-    }
 
     /// Move the configured Sirno Lake.
     // sirno:witness:lake:begin
@@ -1028,15 +898,6 @@ fn status_message(ok: bool, entry_count: usize, lake: &Path, blockers: &StatusBl
     } else {
         format!("status has blockers: {}", parts.join(", "))
     }
-}
-
-fn write_upstream_file_or_remove(path: &Path, file: &UpstreamFile) -> Result<(), CommandError> {
-    if file.is_empty() {
-        UpstreamFile::remove_if_exists(path)?;
-    } else {
-        file.write(path)?;
-    }
-    Ok(())
 }
 
 fn move_lake_directory(source: &Path, destination: &Path) -> Result<bool, CommandError> {
@@ -1667,20 +1528,9 @@ fn entry_directory_check_settings(
         meta_path: Some(meta_file_path_for_config(config_path)),
         ignore: config.lake.ignore.clone(),
         witness: witness_check_settings(config_path, config),
-        glaciers: glacier_domains(config_path)?,
+        glaciers: BTreeSet::new(),
     })
 }
-
-/// Return the glacier domains that crystallization owns.
-///
-/// A domain becomes a glacier once `.sirno/upstream.toml` records its crystallized pin.
-// sirno:witness:upstream:begin
-fn glacier_domains(config_path: &Path) -> Result<BTreeSet<EntryAtom>, CommandError> {
-    let upstream_file =
-        UpstreamFile::from_file_if_exists(UpstreamFile::path_for_config(config_path))?;
-    Ok(upstream_file.map(|file| file.upstreams.into_keys().collect()).unwrap_or_default())
-}
-// sirno:witness:upstream:end
 
 fn projection_check_settings(
     config_path: &Path, config: &SirnoConfig, mist: &MistSpec, glaciers: BTreeSet<EntryAtom>,

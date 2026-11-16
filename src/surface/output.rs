@@ -16,10 +16,7 @@ use crate::surface::dto::{
     SkillWrapperRecord, StatusResult,
 };
 use crate::surface::error::CommandError;
-use crate::{
-    CheckMode, Entry, EntryDirectoryError, EntryDirectoryReport, UpstreamCrystallizeReport,
-    UpstreamStatusReport, UpstreamStatusState, WitnessRecord, plural,
-};
+use crate::{CheckMode, Entry, EntryDirectoryError, EntryDirectoryReport, WitnessRecord, plural};
 
 /// Render any serializable value as pretty JSON.
 pub fn format_json<T: Serialize + ?Sized>(value: &T) -> Result<String, CommandError> {
@@ -224,58 +221,6 @@ pub(crate) fn diagnostics_from_entry_report(
 
 pub(crate) fn print_status_result(result: &StatusResult, quiet: bool) {
     anstream::print!("{}", format_status_result_with_style(result, quiet, OutputStyle::Styled));
-}
-
-pub(crate) fn print_upstream_crystallize_report(result: &UpstreamCrystallizeReport) {
-    anstream::println!("{}", result.message);
-    for path in &result.changed_paths {
-        anstream::println!("{path}");
-    }
-}
-
-pub(crate) fn print_upstream_status_report(result: &UpstreamStatusReport) {
-    anstream::print!("{}", format_upstream_status_report_with_style(result, OutputStyle::Styled));
-}
-
-fn format_upstream_status_report_with_style(
-    result: &UpstreamStatusReport, style: OutputStyle,
-) -> String {
-    if result.upstreams.is_empty() {
-        return format!("{}\n", result.message);
-    }
-
-    let rows = result
-        .upstreams
-        .iter()
-        .map(|upstream| {
-            vec![
-                upstream.domain.clone(),
-                upstream_status_state_label(upstream.state).to_owned(),
-                upstream.commit.clone().unwrap_or_default(),
-                upstream.git.clone(),
-            ]
-        })
-        .collect::<Vec<_>>();
-    let mut output = format_human_table_with_width_and_style(
-        vec!["domain".to_owned(), "state".to_owned(), "commit".to_owned(), "git".to_owned()],
-        rows,
-        None,
-        style,
-    );
-    output.push_str(&result.message);
-    output.push('\n');
-    output
-}
-
-fn upstream_status_state_label(state: UpstreamStatusState) -> &'static str {
-    match state {
-        | UpstreamStatusState::Ok => "ok",
-        | UpstreamStatusState::MissingLock => "missing-lock",
-        | UpstreamStatusState::StaleLock => "stale-lock",
-        | UpstreamStatusState::MissingCache => "missing-cache",
-        | UpstreamStatusState::MissingGlacier => "missing-glacier",
-        | UpstreamStatusState::GlacierDrift => "glacier-drift",
-    }
 }
 
 #[cfg(test)]
@@ -730,8 +675,7 @@ fn semantic_table_cell_style(header: &str, value: &str) -> Option<SemanticStyle>
 fn semantic_status_style(value: &str) -> Option<SemanticStyle> {
     match value {
         | "ok" | "resolved" | "unchanged" => Some(SemanticStyle::Success),
-        | "drifted" | "glacier-drift" | "missing" | "missing-cache" | "missing-glacier"
-        | "missing-lock" | "open" | "stale-lock" => Some(SemanticStyle::Warning),
+        | "drifted" | "missing" | "open" => Some(SemanticStyle::Warning),
         | "linked" | "wrote" => Some(SemanticStyle::Changed),
         | _ => None,
     }

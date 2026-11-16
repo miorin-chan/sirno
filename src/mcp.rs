@@ -31,10 +31,10 @@ use crate::surface::{
     EntryPathsRequest, EntryReadContent, EntryReadRequest, LakeInitRequest, PathSelection,
     QueryColumn, QueryColumnSelection, QueryColumns, QueryRequest, RgRequest, SkillResourceContext,
     StatusRequest, StructuralFieldState, StructuralFilter, StructuralStateFilter, SurfaceContext,
-    TideStatusMode, UpstreamAddRequest, UpstreamCrystallizeRequest,
+    TideStatusMode,
 };
 use crate::surface::{CommandError, format_command_error};
-use crate::{EntryAddress, EntryAtom, UpstreamSettings};
+use crate::{EntryAddress, EntryAtom};
 
 const SKILL_RESOURCE_MIME_TYPE: &str = "text/markdown";
 const SKILL_PROJECT_CONTEXT_TOKEN: &str = "{{SIRNO_ACTIVE_PROJECT_METADATA}}";
@@ -368,44 +368,6 @@ impl SirnoMcpServer {
     }
     // sirno:witness:project-status:end
 
-    // sirno:witness:upstream:begin
-    /// Add or replace one Git-backed upstream and crystallize it.
-    #[tool(name = "sirno_upstream_add")]
-    fn upstream_add(&self, Parameters(params): Parameters<UpstreamAddParams>) -> McpToolResult {
-        result(self.context.upstream_add(params.into_request()?))
-    }
-
-    /// Remove one upstream declaration and its glacier.
-    #[tool(name = "sirno_upstream_remove")]
-    fn upstream_remove(
-        &self, Parameters(params): Parameters<EntryAtomOnlyParams>,
-    ) -> McpToolResult {
-        result(self.context.upstream_remove(params.domain))
-    }
-
-    /// Crystallize configured upstream lakes into glaciers.
-    #[tool(name = "sirno_upstream_crystallize")]
-    fn upstream_crystallize(
-        &self, Parameters(request): Parameters<UpstreamCrystallizeRequest>,
-    ) -> McpToolResult {
-        result(self.context.upstream_crystallize(request))
-    }
-
-    /// Refresh upstream locks and glaciers.
-    #[tool(name = "sirno_upstream_update")]
-    fn upstream_update(
-        &self, Parameters(params): Parameters<UpstreamDomainsParams>,
-    ) -> McpToolResult {
-        result(self.context.upstream_update(params.domains))
-    }
-
-    /// Show upstream lock and cache status.
-    #[tool(name = "sirno_upstream_status")]
-    fn upstream_status(&self) -> McpToolResult {
-        result(self.context.upstream_status())
-    }
-    // sirno:witness:upstream:end
-
     // sirno:witness:tide:begin
     /// Report entries worth reviewing for lake ripples since the Anchor revision.
     #[tool(name = "sirno_tide_status")]
@@ -479,12 +441,6 @@ struct CwdParams {
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 struct EntryAddressOnlyParams {
     id: EntryAddress,
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-struct EntryAtomOnlyParams {
-    /// Glacier domain.
-    domain: EntryAtom,
 }
 
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -656,67 +612,6 @@ struct MistRenderParams {
 }
 // sirno:witness:mist:end
 
-// sirno:witness:upstream:begin
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-struct UpstreamAddParams {
-    /// Glacier domain used as the crystallized entry-address prefix.
-    domain: EntryAtom,
-    /// Git URI or local Git repository source accepted by Git.
-    git: String,
-    /// Branch name to resolve.
-    branch: Option<String>,
-    /// Tag name to resolve.
-    tag: Option<String>,
-    /// Commit-ish to resolve.
-    rev: Option<String>,
-    /// Project root directory inside the Git tree.
-    project: Option<PathBuf>,
-    /// Project config manifest path relative to `project`.
-    manifest: Option<PathBuf>,
-    /// Upstream mist that selects the crystallized entries.
-    mist: Option<EntryAtom>,
-}
-
-impl UpstreamAddParams {
-    fn into_request(self) -> Result<UpstreamAddRequest, String> {
-        let ref_count = [self.branch.as_ref(), self.tag.as_ref(), self.rev.as_ref()]
-            .into_iter()
-            .flatten()
-            .count();
-        if ref_count != 1 {
-            return Err("upstream add requires exactly one of branch, tag, or rev".to_owned());
-        }
-        let mut settings = if let Some(branch) = self.branch {
-            UpstreamSettings::branch(self.git, branch)
-        } else if let Some(tag) = self.tag {
-            UpstreamSettings::tag(self.git, tag)
-        } else if let Some(rev) = self.rev {
-            UpstreamSettings::rev(self.git, rev)
-        } else {
-            unreachable!("checked upstream selector count")
-        };
-        if let Some(project) = self.project {
-            settings.project = project;
-        }
-        if let Some(manifest) = self.manifest {
-            settings.manifest = manifest;
-        }
-        if let Some(mist) = self.mist {
-            settings.mist = Some(mist);
-        }
-        Ok(UpstreamAddRequest { domain: self.domain, settings })
-    }
-}
-
-#[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
-struct UpstreamDomainsParams {
-    /// Selected glacier domains. Empty means every upstream.
-    #[serde(default)]
-    domains: Vec<EntryAtom>,
-}
-
-// sirno:witness:upstream:end
-
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 struct TideStatusParams {
     /// Select review entries or full workitems.
@@ -766,11 +661,6 @@ mod tests {
         "sirno_mist_status",
         "sirno_status",
         "sirno_tide_status",
-        "sirno_upstream_add",
-        "sirno_upstream_crystallize",
-        "sirno_upstream_remove",
-        "sirno_upstream_status",
-        "sirno_upstream_update",
     ];
     // sirno:witness:mcp-interface:end
 

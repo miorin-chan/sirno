@@ -8,7 +8,7 @@ use thiserror::Error;
 use crate::{
     AnchorError, ConfigError, EntryAddress, EntryAddressError, EntryArtifactPathError,
     EntryAtomError, EntryDirectoryError, EntryParseError, GeneratedLinkError, MetaRegistryError,
-    MistError, TideError, UpstreamError, UpstreamFileError, WitnessError,
+    MistError, TideError, WitnessError,
 };
 
 /// Error raised while running the CLI.
@@ -192,9 +192,6 @@ pub enum CommandError {
     /// Anchor resolution or reading failed.
     #[error(transparent)]
     Anchor(#[from] AnchorError),
-    /// Upstream-file-backed command failed.
-    #[error(transparent)]
-    UpstreamFile(#[from] UpstreamFileError),
     /// Witness lookup failed.
     #[error(transparent)]
     Witness(#[from] WitnessError),
@@ -222,9 +219,6 @@ pub enum CommandError {
     /// Tide operation failed.
     #[error(transparent)]
     Tide(#[from] TideError),
-    /// Upstream operation failed.
-    #[error(transparent)]
-    Upstream(#[from] UpstreamError),
     /// Ripgrep could not be started.
     #[error("failed to run rg")]
     RunRg(#[source] std::io::Error),

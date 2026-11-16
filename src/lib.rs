@@ -24,7 +24,6 @@ pub mod structural;
 #[cfg(test)]
 pub(crate) mod test_support;
 pub mod tide;
-pub mod upstream;
 pub mod witness;
 
 pub use crate::anchor::{Anchor, AnchorError, AnchorLake, GitCommit, GitWorktree};
@@ -74,11 +73,6 @@ pub use crate::structural::{
     StructuralRenderSettings, StructuralRippleSettings, StructuralSettings, StructuralTideSettings,
 };
 pub use crate::tide::{Tide, TideEntrySnapshot, TideError, TideSource, TideStatus, TideWorkitem};
-pub use crate::upstream::{
-    UPSTREAM_FILE_NAME, UpstreamCrystallizeReport, UpstreamError, UpstreamFile, UpstreamFileError,
-    UpstreamGitCache, UpstreamLock, UpstreamLockMap, UpstreamStatus, UpstreamStatusReport,
-    UpstreamStatusState,
-};
 pub use crate::witness::{
     WitnessCheckSettings, WitnessError, WitnessIndex, WitnessRecord, WitnessSpan,
 };
