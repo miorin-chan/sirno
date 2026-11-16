@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 
 const SKILL_RESOURCE_URI_PREFIX: &str = "sirno://skills/";
 const AGENT_SKILL_ROOT: &str = ".agents/skills";
-const CLAUDE_SKILL_ROOT: &str = ".claude/skills";
+pub(crate) const CLAUDE_SKILL_ROOT: &str = ".claude/skills";
+pub(crate) const CLAUDE_ROOT_LINK_SOURCE: &str = "../.agents/skills";
 
 /// One embedded skill resource and its optional installed wrapper.
 #[derive(Clone, Copy, Debug)]

@@ -9,7 +9,9 @@ use std::process::Command as ProcessCommand;
 
 use indexmap::IndexMap;
 
-use crate::skills::{BundledSkill, BundledSkillWrapper};
+use crate::skills::{
+    BundledSkill, BundledSkillWrapper, CLAUDE_ROOT_LINK_SOURCE, CLAUDE_SKILL_ROOT,
+};
 use crate::surface::dto::{
     ArtifactAddRequest, ArtifactChangeResult, ArtifactListResult, ArtifactRemoveRequest,
     ArtifactRenameRequest, ConfigCommentResult, CwdResult, EntryFileResult, EntryNewRequest,
@@ -1172,6 +1174,14 @@ fn write_skill_wrapper_target(target: &Path, content: &[u8]) -> Result<(), Comma
 fn check_claude_skill_link(
     root: &Path, source: &BundledSkillWrapper<'_>,
 ) -> Result<&'static str, CommandError> {
+    let claude_root = root.join(CLAUDE_SKILL_ROOT);
+    if fs::symlink_metadata(&claude_root).is_ok_and(|meta| meta.file_type().is_symlink())
+        && fs::read_link(&claude_root).is_ok_and(|link| link == Path::new(CLAUDE_ROOT_LINK_SOURCE))
+    {
+        let target = root.join(source.claude_skill_path());
+        return Ok(if target.exists() { "ok" } else { "missing" });
+    }
+
     let target = root.join(source.claude_skill_path());
     let expected = source.claude_link_source();
     let metadata = match fs::symlink_metadata(&target) {
@@ -1977,6 +1987,11 @@ mod tests {
         assert!(!context.skill_wrappers_check_with_claude(true).unwrap().ok);
         let repaired = context.skill_wrappers_init_with_claude(true).unwrap();
         assert_eq!(repaired.records.iter().filter(|record| record.changed).count(), 1);
+        assert!(context.skill_wrappers_check_with_claude(true).unwrap().ok);
+
+        fs::remove_dir_all(temp.path().join(".claude/skills")).unwrap();
+        std::os::unix::fs::symlink("../.agents/skills", temp.path().join(".claude/skills"))
+            .unwrap();
         assert!(context.skill_wrappers_check_with_claude(true).unwrap().ok);
     }
     // sirno:witness:agent-skills:end
