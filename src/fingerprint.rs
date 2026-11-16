@@ -28,8 +28,7 @@ pub fn entry_fingerprint(entry: &Entry) -> Result<String, FingerprintError> {
 /// Canonical form deletes generated footer regions, normalizes line endings,
 /// and renders the entry through the canonical Markdown renderer.
 pub fn canonical_entry_source(entry: &Entry) -> Result<String, FingerprintError> {
-    let body = GeneratedLinkBody::new(&entry.body).delete()?;
-    let body = normalize_line_endings(&strip_trailing_generated_link_divider(&body));
+    let body = normalize_line_endings(&GeneratedLinkBody::new(&entry.body).delete_with_divider()?);
     let entry = Entry::new(entry.id.clone(), entry.metadata.clone(), body);
     Ok(entry.to_markdown()?)
 }
@@ -55,12 +54,6 @@ pub fn artifact_tree_fingerprint<'a>(
         hasher.update(b"\n");
     }
     finish(hasher)
-}
-
-fn strip_trailing_generated_link_divider(body: &str) -> String {
-    body.strip_suffix("\n\n---\n")
-        .map(|before| format!("{before}\n"))
-        .unwrap_or_else(|| body.to_owned())
 }
 
 fn normalize_line_endings(source: &str) -> String {

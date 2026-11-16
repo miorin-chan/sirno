@@ -101,6 +101,18 @@ impl<'a> GeneratedLinkBody<'a> {
     }
     // sirno:witness:generated-footer:end
 
+    /// Delete generated links and any trailing horizontal divider that preceded them.
+    pub fn delete_with_divider(&self) -> Result<String, GeneratedLinkError> {
+        let stripped = self.delete()?;
+        let trimmed = stripped.trim_end_matches(['\r', '\n']);
+        let Some(before) = trimmed.strip_suffix("\n---") else {
+            return Ok(stripped);
+        };
+        let line_ending = if stripped.contains("\r\n") { "\r\n" } else { "\n" };
+        let before = before.trim_end_matches(['\r', '\n']);
+        if before.is_empty() { Ok(String::new()) } else { Ok(format!("{before}{line_ending}")) }
+    }
+
     /// Replace the generated-link region with whitespace while preserving byte length and newlines.
     ///
     /// If no generated-link region exists, the body is returned unchanged.

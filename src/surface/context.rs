@@ -1325,7 +1325,7 @@ fn resolve_projection_path(config_path: &Path, projection_path: &Path) -> PathBu
 
 fn entry_without_generated_links(entry: &Entry) -> Result<Entry, CommandError> {
     let mut entry = entry.clone();
-    entry.body = remove_generated_footer_divider(&GeneratedLinkBody::new(&entry.body).delete()?);
+    entry.body = GeneratedLinkBody::new(&entry.body).delete_with_divider()?;
     Ok(entry)
 }
 
@@ -1333,17 +1333,8 @@ fn entry_source_without_generated_links(
     id: &EntryAddress, source: &str,
 ) -> Result<String, CommandError> {
     let entry = crate::RawEntry::from_markdown(id.clone(), source)?;
-    let body = remove_generated_footer_divider(&GeneratedLinkBody::new(&entry.body).delete()?);
+    let body = GeneratedLinkBody::new(&entry.body).delete_with_divider()?;
     Ok(Entry::replace_markdown_body(source, &body)?)
-}
-
-fn remove_generated_footer_divider(body: &str) -> String {
-    let trimmed = body.trim_end_matches('\n');
-    let Some(before) = trimmed.strip_suffix("\n---") else {
-        return body.to_owned();
-    };
-    let before = before.trim_end_matches('\n');
-    if before.is_empty() { String::new() } else { format!("{before}\n") }
 }
 
 // sirno:witness:mist:begin

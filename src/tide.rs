@@ -224,15 +224,8 @@ fn snapshots_from_entries(entries: &[Entry]) -> Result<Vec<TideEntrySnapshot>, T
 }
 
 fn normalized_entry(entry: &Entry) -> Result<Entry, TideError> {
-    let body = GeneratedLinkBody::new(&entry.body).delete()?;
-    let body = strip_trailing_generated_link_divider(&body);
+    let body = GeneratedLinkBody::new(&entry.body).delete_with_divider()?;
     Ok(Entry::new(entry.id.clone(), entry.metadata.clone(), body))
-}
-
-fn strip_trailing_generated_link_divider(body: &str) -> String {
-    body.strip_suffix("\n\n---\n")
-        .map(|before| format!("{before}\n"))
-        .unwrap_or_else(|| body.to_owned())
 }
 
 fn snapshots_by_id(entries: &[TideEntrySnapshot]) -> BTreeMap<EntryAddress, &TideEntrySnapshot> {

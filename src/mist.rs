@@ -3,11 +3,9 @@
 //! A mist spec owns presentation settings for one projected lake workspace.
 //! The local manifest records the exact spec and entry fingerprints used for a render.
 
-use std::ffi::{OsStr, OsString};
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -396,44 +394,18 @@ fn validate_structural_render_settings(
 }
 
 fn write_complete_file(path: &Path, source: &str) -> Result<(), MistError> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|source| MistError::CreateDirectory { path: parent.to_path_buf(), source })?;
-    }
-    let temporary_path = temporary_path(path);
-    let mut file =
-        OpenOptions::new().write(true).create_new(true).open(&temporary_path).map_err(
-            |source| MistError::CreateTemporary { path: temporary_path.clone(), source },
-        )?;
-    if let Err(source) = file.write_all(source.as_bytes()) {
-        drop(file);
-        let _ = fs::remove_file(&temporary_path);
-        return Err(MistError::WriteTemporary { path: temporary_path, source });
-    }
-    if let Err(source) = file.sync_all() {
-        drop(file);
-        let _ = fs::remove_file(&temporary_path);
-        return Err(MistError::WriteTemporary { path: temporary_path, source });
-    }
-    drop(file);
-    if let Err(source) = fs::rename(&temporary_path, path) {
-        let _ = fs::remove_file(&temporary_path);
-        return Err(MistError::Replace { path: path.to_path_buf(), temporary_path, source });
-    }
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)
+        .map_err(|source| MistError::CreateDirectory { path: parent.to_path_buf(), source })?;
+    let map_io = |source| MistError::Write { path: path.to_path_buf(), source };
+    let mut temp = tempfile::Builder::new().prefix(".mist-").tempfile_in(parent).map_err(map_io)?;
+    temp.as_file_mut().write_all(source.as_bytes()).map_err(map_io)?;
+    temp.as_file().sync_all().map_err(map_io)?;
+    temp.persist(path).map_err(|error| map_io(error.error))?;
     Ok(())
-}
-
-fn temporary_path(path: &Path) -> PathBuf {
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    let file_name = path.file_name().unwrap_or_else(|| OsStr::new(MIST_MANIFEST_FILE_NAME));
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    let mut temporary_name = OsString::from(".");
-    temporary_name.push(file_name);
-    temporary_name.push(format!(".{}.{}.tmp", std::process::id(), nonce));
-    parent.join(temporary_name)
 }
 
 /// Error raised by mist spec and manifest operations.
@@ -489,31 +461,11 @@ pub enum MistError {
         #[source]
         source: std::io::Error,
     },
-    /// A temporary mist file could not be created.
-    #[error("failed to create temporary mist file {path}")]
-    CreateTemporary {
-        /// Temporary path.
+    /// A mist file could not be written atomically.
+    #[error("failed to write mist file {path}")]
+    Write {
+        /// Mist file path.
         path: PathBuf,
-        /// Underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// A temporary mist file could not be written.
-    #[error("failed to write temporary mist file {path}")]
-    WriteTemporary {
-        /// Temporary path.
-        path: PathBuf,
-        /// Underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// A mist file could not be atomically replaced.
-    #[error("failed to replace mist file {path} with {temporary_path}")]
-    Replace {
-        /// Final path.
-        path: PathBuf,
-        /// Temporary path.
-        temporary_path: PathBuf,
         /// Underlying I/O error.
         #[source]
         source: std::io::Error,

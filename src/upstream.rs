@@ -6,12 +6,11 @@
 // sirno:witness:upstream:end
 
 use std::collections::BTreeSet;
-use std::ffi::{OsStr, OsString};
-use std::fs::{self, OpenOptions};
+use std::ffi::OsStr;
+use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -99,39 +98,20 @@ impl UpstreamFile {
         let path = path.as_ref();
         trace!("sirno upstream file write begin: path={}", path.display());
         let source = self.to_toml()?;
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|source| UpstreamFileError::CreateDirectory {
-                path: parent.to_path_buf(),
-                source,
-            })?;
-        }
-        let temporary_path = Self::temporary_path(path);
-        let mut file =
-            OpenOptions::new().write(true).create_new(true).open(&temporary_path).map_err(
-                |source| UpstreamFileError::CreateTemporary {
-                    path: temporary_path.clone(),
-                    source,
-                },
-            )?;
-        if let Err(source) = file.write_all(source.as_bytes()) {
-            drop(file);
-            let _ = fs::remove_file(&temporary_path);
-            return Err(UpstreamFileError::WriteTemporary { path: temporary_path, source });
-        }
-        if let Err(source) = file.sync_all() {
-            drop(file);
-            let _ = fs::remove_file(&temporary_path);
-            return Err(UpstreamFileError::WriteTemporary { path: temporary_path, source });
-        }
-        drop(file);
-        if let Err(source) = fs::rename(&temporary_path, path) {
-            let _ = fs::remove_file(&temporary_path);
-            return Err(UpstreamFileError::Replace {
-                path: path.to_path_buf(),
-                temporary_path,
-                source,
-            });
-        }
+        let parent = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(parent).map_err(|source| UpstreamFileError::CreateDirectory {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+        let map_io = |source| UpstreamFileError::Write { path: path.to_path_buf(), source };
+        let mut temp =
+            tempfile::Builder::new().prefix(".upstream-").tempfile_in(parent).map_err(map_io)?;
+        temp.as_file_mut().write_all(source.as_bytes()).map_err(map_io)?;
+        temp.as_file().sync_all().map_err(map_io)?;
+        temp.persist(path).map_err(|error| map_io(error.error))?;
         trace!("sirno upstream file write end");
         Ok(())
     }
@@ -165,19 +145,6 @@ impl UpstreamFile {
         let mut source = String::from(UPSTREAM_FILE_HEADER);
         source.push_str(&toml::to_string_pretty(self).map_err(UpstreamFileError::Render)?);
         Ok(source)
-    }
-
-    fn temporary_path(path: &Path) -> PathBuf {
-        let parent = path.parent().unwrap_or_else(|| Path::new("."));
-        let file_name = path.file_name().unwrap_or_else(|| OsStr::new(UPSTREAM_FILE_NAME));
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or(0);
-        let mut temporary_name = OsString::from(".");
-        temporary_name.push(file_name);
-        temporary_name.push(format!(".{}.{}.tmp", std::process::id(), nonce));
-        parent.join(temporary_name)
     }
     // sirno:witness:upstream:end
 }
@@ -309,31 +276,11 @@ pub enum UpstreamFileError {
         #[source]
         source: std::io::Error,
     },
-    /// The temporary upstream file could not be created.
-    #[error("failed to create temporary upstream file {path}")]
-    CreateTemporary {
-        /// Temporary path that could not be created.
+    /// The upstream file could not be written atomically.
+    #[error("failed to write upstream file {path}")]
+    Write {
+        /// Upstream file path that could not be written.
         path: PathBuf,
-        /// Underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// The temporary upstream file could not be written.
-    #[error("failed to write temporary upstream file {path}")]
-    WriteTemporary {
-        /// Temporary path that could not be written.
-        path: PathBuf,
-        /// Underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// The temporary upstream file could not replace the public upstream file.
-    #[error("failed to replace upstream file {path} with temporary upstream file {temporary_path}")]
-    Replace {
-        /// Upstream file path that could not be replaced.
-        path: PathBuf,
-        /// Complete temporary upstream file path.
-        temporary_path: PathBuf,
         /// Underlying I/O error.
         #[source]
         source: std::io::Error,
@@ -832,16 +779,7 @@ fn rebase_structural_targets(entry: &mut Entry, domain: &EntryAtom) {
 }
 
 fn strip_generated_footer_for_import(body: &str) -> Result<String, UpstreamError> {
-    let stripped = GeneratedLinkBody::new(body).delete()?;
-    let trimmed = stripped.trim_end_matches('\n');
-    if let Some(before) = trimmed.strip_suffix("\n\n---") {
-        let mut out = before.to_owned();
-        if !out.is_empty() {
-            out.push('\n');
-        }
-        return Ok(out);
-    }
-    Ok(stripped)
+    Ok(GeneratedLinkBody::new(body).delete_with_divider()?)
 }
 
 fn load_upstream_mist_spec(
