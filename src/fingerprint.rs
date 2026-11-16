@@ -86,15 +86,7 @@ pub enum FingerprintError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::identifier::EntryAddress;
-
-    fn entry(raw_id: &str, body: impl Into<String>) -> Entry {
-        Entry::new(
-            EntryAddress::new(raw_id).unwrap(),
-            crate::entry::seed_intrinsic_metadata(raw_id, "desc").unwrap(),
-            body,
-        )
-    }
+    use crate::test_support::seed_entry as entry;
 
     #[test]
     fn entry_fingerprint_ignores_generated_footer() {

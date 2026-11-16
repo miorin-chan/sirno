@@ -738,6 +738,7 @@ mod tests {
 
     use super::*;
     use crate::surface::{StatusMode, StructuralTarget};
+    use crate::test_support::{init_git_repo, witness_block_with_body, write_intrinsic_entries};
     use crate::{
         CONFIG_FILE_NAME, EntryAddress, EntryIntrinsicFields, MetaRegistry, RepoMember,
         RepoSettings, SirnoConfig, StructuralSettings,
@@ -820,17 +821,8 @@ Body.
 ",
         )
         .unwrap();
-        let witness_source = format!(
-            "{}{}{}\n{}\n{}{}{}\n",
-            "// sirno",
-            ":witness:",
-            "alpha:begin",
-            "pub fn alpha() {}",
-            "// sirno",
-            ":witness:",
-            "alpha:end"
-        );
-        fs::write(src.join("lib.rs"), witness_source).unwrap();
+        fs::write(src.join("lib.rs"), witness_block_with_body("alpha", "pub fn alpha() {}"))
+            .unwrap();
         config_path
     }
 
@@ -896,35 +888,6 @@ Changed body.
         )
         .unwrap();
         config_path
-    }
-
-    fn write_intrinsic_entries(docs: &Path) {
-        fs::write(
-            docs.join("name.md"),
-            "\
----
-name: Name
-desc: The required plain-string title field for entries.
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-        )
-        .unwrap();
-        fs::write(
-            docs.join("desc.md"),
-            "\
----
-name: Description
-desc: The required plain-string summary field for entries.
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-        )
-        .unwrap();
     }
 
     fn seed_meta_registry() -> MetaRegistry {
@@ -1192,13 +1155,7 @@ Body.
     fn tide_status_defaults_to_review_entries() {
         let temp = tempfile::tempdir().unwrap();
         let config_path = write_open_tide_project(temp.path());
-        let init = std::process::Command::new("git")
-            .arg("-C")
-            .arg(temp.path())
-            .args(["init", "--quiet"])
-            .output()
-            .unwrap();
-        assert!(init.status.success());
+        init_git_repo(temp.path());
         let server = SirnoMcpServer::new(SurfaceContext::new(config_path));
 
         let summary = server.tide_status(Parameters(TideStatusParams::default())).unwrap();

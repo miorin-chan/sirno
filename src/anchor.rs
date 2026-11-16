@@ -482,39 +482,16 @@ impl AnchorError {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn run_git(root: &Path, args: &[&str]) {
-        let output = Command::new("git").arg("-C").arg(root).args(args).output().unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    }
-
-    fn init_repo(root: &Path) {
-        run_git(root, &["init", "--quiet", "--initial-branch=main"]);
-        run_git(root, &["config", "user.email", "sirno@example.com"]);
-        run_git(root, &["config", "user.name", "Sirno"]);
-        run_git(root, &["config", "commit.gpgsign", "false"]);
-    }
-
-    fn commit_all(root: &Path, message: &str) {
-        run_git(root, &["add", "-A"]);
-        run_git(root, &["commit", "--quiet", "-m", message]);
-    }
+    use crate::test_support::{
+        commit_all_git as commit_all, init_git_repo as init_repo,
+        write_intrinsic_entries as write_intrinsics,
+    };
 
     fn write_entry(root: &Path, relative: &str, name: &str) {
         let path = root.join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, format!("---\nname: {name}\ndesc: {name} entry.\n---\n\n{name} body.\n"))
             .unwrap();
-    }
-
-    fn write_intrinsics(lake: &Path) {
-        for (id, name) in [("name", "Name"), ("desc", "Description")] {
-            fs::write(
-                lake.join(format!("{id}.md")),
-                format!("---\nname: {name}\ndesc: {name} field.\nmeta.type: \"intrinsic\"\n---\n\nBody.\n"),
-            )
-            .unwrap();
-        }
     }
 
     #[test]

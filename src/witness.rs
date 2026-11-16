@@ -862,29 +862,7 @@ pub enum WitnessError {
 mod tests {
     use super::*;
     use crate::config::WitnessDelimiterSettings;
-
-    // sirno:witness:witness-lookup:begin
-    const WITNESS_COMMENT_PREFIX: &str = "// sirno";
-    const WITNESS_SENTINEL_PREFIX: &str = ":witness:";
-    const WITNESS_BEGIN_SUFFIX: &str = ":begin";
-    const WITNESS_END_SUFFIX: &str = ":end";
-
-    fn witness_begin(id: &str) -> String {
-        format!("{WITNESS_COMMENT_PREFIX}{WITNESS_SENTINEL_PREFIX}{id}{WITNESS_BEGIN_SUFFIX}")
-    }
-
-    fn witness_end(id: &str) -> String {
-        format!("{WITNESS_COMMENT_PREFIX}{WITNESS_SENTINEL_PREFIX}{id}{WITNESS_END_SUFFIX}")
-    }
-
-    fn witness_block_with_end(id: &str, end_id: &str) -> String {
-        format!("{}\nbody\n{}\n", witness_begin(id), witness_end(end_id))
-    }
-
-    fn witness_block(id: &str) -> String {
-        witness_block_with_end(id, id)
-    }
-    // sirno:witness:witness-lookup:end
+    use crate::test_support::{witness_begin, witness_block, witness_block_with_end, witness_end};
 
     fn markdown_witness_block(id: &str) -> String {
         format!("<!-- sirno:witness:{id}:begin -->\nbody\n<!-- sirno:witness:{id}:end -->\n")

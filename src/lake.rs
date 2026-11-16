@@ -2024,6 +2024,10 @@ mod tests {
     use super::*;
     use crate::entry::{DESC_FIELD, NAME_FIELD};
     use crate::structural::StructuralEdgeDirection;
+    use crate::test_support::{
+        witness_begin, witness_block, witness_end,
+        write_intrinsic_entries as ensure_intrinsic_field_entries,
+    };
     use crate::{
         MetaFile, RepoMember, StructuralFieldSettings, WitnessCheckSettings, WitnessSettings,
     };
@@ -2043,42 +2047,6 @@ mod tests {
             fs::create_dir_all(parent).unwrap();
         }
         fs::write(path, body).unwrap();
-    }
-
-    fn ensure_intrinsic_field_entries(root: &Path) {
-        fs::create_dir_all(root).unwrap();
-        let name_path = root.join("name.md");
-        if !name_path.exists() {
-            fs::write(
-                &name_path,
-                "\
----
-name: Name
-desc: The required plain-string title field for entries.
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-            )
-            .unwrap();
-        }
-        let desc_path = root.join("desc.md");
-        if !desc_path.exists() {
-            fs::write(
-                &desc_path,
-                "\
----
-name: Description
-desc: The required plain-string summary field for entries.
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-            )
-            .unwrap();
-        }
     }
 
     fn write_structural_field_entries(root: &Path, fields: &[&str]) {
@@ -2164,22 +2132,6 @@ Body.
     fn render_settings(to: bool, from: bool, clique: bool) -> StructuralFieldSettings {
         StructuralFieldSettings::render_only(to, from, clique)
     }
-
-    // sirno:witness:witness-lookup:begin
-    fn witness_begin(id: &str) -> String {
-        format!("{}{}{}{}", "// sirno", ":witness:", id, ":begin")
-    }
-
-    fn witness_end(id: &str) -> String {
-        format!("{}{}{}{}", "// sirno", ":witness:", id, ":end")
-    }
-
-    fn witness_block(id: &str) -> String {
-        let opening = witness_begin(id);
-        let closing = witness_end(id);
-        format!("{opening}\nbody\n{closing}\n")
-    }
-    // sirno:witness:witness-lookup:end
 
     fn glacier_settings(domain: &str) -> EntryDirectoryCheckSettings {
         EntryDirectoryCheckSettings {

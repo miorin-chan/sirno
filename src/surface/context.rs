@@ -2102,18 +2102,8 @@ mod tests {
     }
 
     fn commit_all(root: &Path) {
-        for args in [
-            &["init", "--quiet", "--initial-branch=main"][..],
-            &["config", "user.email", "sirno@example.com"],
-            &["config", "user.name", "Sirno"],
-            &["config", "commit.gpgsign", "false"],
-            &["add", "-A"],
-            &["commit", "--quiet", "--allow-empty", "-m", "snapshot"],
-        ] {
-            let output =
-                std::process::Command::new("git").arg("-C").arg(root).args(args).output().unwrap();
-            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        }
+        crate::test_support::init_git_repo(root);
+        crate::test_support::commit_all_git(root, "snapshot");
     }
 
     // sirno:witness:project-status:begin

@@ -21,6 +21,8 @@ pub mod query;
 pub mod render;
 mod skills;
 pub mod structural;
+#[cfg(test)]
+pub(crate) mod test_support;
 pub mod tide;
 pub mod upstream;
 pub mod witness;

@@ -324,16 +324,13 @@ mod tests {
     use super::*;
     use crate::entry::{DESC_FIELD, EntryMetaType, NAME_FIELD};
     use crate::structural::{StructuralFieldSettings, StructuralTideSettings};
+    use crate::test_support::seed_entry;
 
     const FIELD_TOPIC: &str = "topic";
     const FIELD_CATEGORY: &str = "category";
 
     fn entry(id: &str) -> Entry {
-        Entry::new(
-            EntryAddress::new(id).unwrap(),
-            crate::entry::seed_intrinsic_metadata(id, "desc").unwrap(),
-            "",
-        )
+        seed_entry(id, "")
     }
 
     fn relation_entry(id: &str) -> Entry {

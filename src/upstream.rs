@@ -1076,17 +1076,8 @@ mod tests {
     use crate::surface::{
         CommandError, SurfaceContext, UpstreamAddRequest, UpstreamCrystallizeRequest,
     };
+    use crate::test_support::{commit_all_git, init_git_repo, write_intrinsic_entries};
     use crate::{EntryDirectoryError, UpstreamSettingsMap};
-
-    fn run_git(root: &Path, args: &[&str]) {
-        let output = Command::new("git").current_dir(root).args(args).output().unwrap();
-        assert!(
-            output.status.success(),
-            "git {:?} failed: {}",
-            args,
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
 
     #[test]
     fn renders_empty_upstream_file() {
@@ -1205,32 +1196,7 @@ exact_terms = [\"Design\"]
 ",
         )
         .unwrap();
-        fs::write(
-            lake_root.join("name.md"),
-            "\
----
-name: Name
-desc: The required plain-string title field for entries.
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-        )
-        .unwrap();
-        fs::write(
-            lake_root.join("desc.md"),
-            "\
----
-name: Description
-desc: The required plain-string summary field for entries.
-meta.type: \"intrinsic\"
----
-
-Body.
-",
-        )
-        .unwrap();
+        write_intrinsic_entries(&lake_root);
         if include_belongs_relation {
             fs::write(
                 lake_root.join("belongs.md"),
@@ -1283,13 +1249,8 @@ Body.
         .unwrap();
         fs::write(lake_root.join(".artifacts/design/logo.bin"), b"logo").unwrap();
 
-        run_git(root, &["init"]);
-        run_git(root, &["checkout", "-b", "main"]);
-        run_git(root, &["config", "user.email", "sirno@example.invalid"]);
-        run_git(root, &["config", "user.name", "Sirno Test"]);
-        run_git(root, &["config", "commit.gpgsign", "false"]);
-        run_git(root, &["add", "."]);
-        run_git(root, &["commit", "-m", "seed"]);
+        init_git_repo(root);
+        commit_all_git(root, "seed");
         let output =
             Command::new("git").current_dir(root).args(["rev-parse", "HEAD"]).output().unwrap();
         assert!(output.status.success());

@@ -261,21 +261,14 @@ pub enum TideError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::{entry_id as id, seed_entry};
     use crate::{
         EntryMetaType, StructuralEdgeSettings, StructuralFieldSettings, StructuralRippleSettings,
         StructuralTideSettings,
     };
 
-    fn id(raw: &str) -> EntryAddress {
-        EntryAddress::new(raw).unwrap()
-    }
-
     fn entry(raw_id: &str) -> Entry {
-        Entry::new(
-            id(raw_id),
-            crate::entry::seed_intrinsic_metadata(raw_id, "desc").unwrap(),
-            format!("{raw_id} body.\n"),
-        )
+        seed_entry(raw_id, format!("{raw_id} body.\n"))
     }
 
     fn belongs_settings(lake: bool, anchor: bool) -> StructuralSettings {
