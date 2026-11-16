@@ -10,7 +10,6 @@ prerequisite:
   - repository-editing-discipline
   - lake-review
   - versioning
-  - portable-agent-skill-language
 ---
 
 Finalization completes a reviewed Sirno-managed repository change.

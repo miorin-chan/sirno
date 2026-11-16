@@ -7,7 +7,6 @@ belongs:
   - agent-skills
 prerequisite:
   - agent-skills
-  - portable-agent-skill-language
   - semantic-locality
   - immutable-update
 ---

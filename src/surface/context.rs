@@ -475,7 +475,7 @@ impl SurfaceContext {
     }
     // sirno:witness:upstream-commands:end
 
-    // sirno:witness:project-config-comments:begin
+    // sirno:witness:project-config:begin
     /// Check whether `Sirno.toml` contains every canonical config comment.
     pub fn config_comments_check(&self) -> Result<ConfigCommentResult, CommandError> {
         self.config_comments(false)
@@ -518,7 +518,7 @@ impl SurfaceContext {
             message,
         })
     }
-    // sirno:witness:project-config-comments:end
+    // sirno:witness:project-config:end
 
     /// List artifacts owned by one entry.
     pub fn entry_artifact_list(

@@ -57,7 +57,6 @@ They speak from the active project perspective:
 use the configured lake path from `Sirno.toml`,
 query and read the active project's entries,
 and avoid assuming this source repository's `sirno-lake/` path or self-hosted entry set.
-The `portable-agent-skill-language` entry states this rule directly.
 
 All packaged skills share one lake-first rule.
 Any edit to source, tests, generated artifacts, configuration, README files,

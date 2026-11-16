@@ -8,8 +8,7 @@ belongs:
   - metadata
   - control-files
 prerequisite:
-  - meta-type
-  - intrinsic
+  - metadata
   - structural
 ---
 

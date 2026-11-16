@@ -6,7 +6,7 @@ category:
   - meta
   - concept
 belongs:
-  - intrinsic
+  - metadata
 ---
 
 `desc` is the required metadata field that gives an *entry* its compact summary.

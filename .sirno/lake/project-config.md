@@ -73,9 +73,12 @@ Sirno discovers those fields from lake entries that define `meta.type`.
 An intrinsic or structural entry address is the metadata field name.
 Structural relation order is entry-address order.
 
-Config comments, setup commands, utility commands, control files,
-and generated navigation have their own entry homes.
-`project-config-comments` owns the exact generated comments.
+When Sirno renders `Sirno.toml`, it places canonical field-level comments above written sections
+and flags; `sirno util config check` and `sirno util config fix` keep an active `Sirno.toml`
+aligned with those comments while ordinary TOML parsing ignores comments.
+
+Setup commands, utility commands, control files,
+and projection rendering have their own entry homes.
 `project-setup-commands`, `utility-commands`, and `lake-commands` own command behavior.
 `control-files` owns shared `.sirno/` control-file placement.
 `mist` owns projection render settings.

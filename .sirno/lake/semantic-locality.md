@@ -9,14 +9,15 @@ belongs:
 prerequisite:
   - methodology
   - entry
-  - refinement
+  - refines
 refines:
   - methodology
 ---
 
-Semantic locality is the entry-writing rule that each *entry* should remain meaningful when read alone.
+Semantic locality is the entry-writing rule that each *entry* should remain meaningful when read alone,
+and each durable design fact should live in one authoritative home.
 A reader should understand the design object before following generated links, witnesses,
-or neighboring refinements.
+or neighboring refinements, without finding the same rule restated across sibling entries.
 
 Semantic locality still allows useful lists.
 A narrative route, index, roster, or review front door may enumerate children

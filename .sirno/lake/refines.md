@@ -7,7 +7,6 @@ belongs:
   - structural
 prerequisite:
   - structural
-  - refinement
 meta.type: "structural"
 meta.ripple.lake: ["to", "from"]
 meta.ripple.anchor: ["from"]

@@ -41,6 +41,4 @@ Then Sirno can answer both sides of a design question:
 what does this *entry* mean,
 and where is it witnessed?
 
-The recursion has a resolution narrative;
-`bootstrap-resolution` walks it.
 The reader-facing speaking positions and italics convention live in `perspective-and-terms`.

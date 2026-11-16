@@ -4,7 +4,7 @@ desc: A metadata-backed relation that carries operational Sirno structure.
 category:
   - concept
 belongs:
-  - meta-type
+  - metadata
 prerequisite:
   - metadata
 ---

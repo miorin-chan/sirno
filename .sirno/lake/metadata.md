@@ -28,12 +28,12 @@ It writes the generated `meta-registry` lockfile.
 The second phase uses the entry's ownership-scope registry
 to parse intrinsic fields and structural relations.
 
-The `meta-type` entry groups the `meta.type` discriminator values:
+The `meta.type` discriminator selects one of two meta-level roles:
 
-| Value | Role entry | Valid carriers |
-|---|---|---|
-| `intrinsic` | `intrinsic` | Entries that define required plain-string metadata fields. |
-| `structural` | `structural` | Structural relation entries. |
+| Value | Valid carriers |
+|---|---|
+| `intrinsic` | Entries that define required plain-string metadata fields. |
+| `structural` | Entries that define structural link relations. |
 
 The current lake defines `name` and `desc` as intrinsic fields.
 Structural relation entries belong to `structural`.

@@ -9,11 +9,9 @@ belongs:
 prerequisite:
   - methodology
   - design-source-authority
-  - min-cut
   - semantic-locality
 refines:
   - documentation-driven-development
-  - min-cut
   - semantic-locality
 ---
 

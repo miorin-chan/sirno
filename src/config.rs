@@ -581,7 +581,7 @@ impl SirnoConfig {
     }
     // sirno:witness:project-config:end
 
-    // sirno:witness:project-config-comments:begin
+    // sirno:witness:project-config:begin
     /// Render this config as canonical commented TOML.
     pub fn to_commented_toml(&self) -> Result<String, ConfigError> {
         self.to_toml()
@@ -604,7 +604,7 @@ impl SirnoConfig {
             })
             .collect())
     }
-    // sirno:witness:project-config-comments:end
+    // sirno:witness:project-config:end
 
     // sirno:witness:project-config:begin
     /// Resolve the entry lake path relative to a config file path.
@@ -654,7 +654,7 @@ impl ConfigRenderer {
 
     fn push_config(&mut self, config: &SirnoConfig) -> Result<(), toml::ser::Error> {
         self.push_table("lake");
-        // sirno:witness:project-config-comments:begin
+        // sirno:witness:project-config:begin
         self.push_field(
             "path",
             &config.lake.path,
@@ -667,7 +667,7 @@ impl ConfigRenderer {
                 "Paths in lake that Sirno skips while reading, checking, querying, and rendering footers.",
             )?;
         }
-        // sirno:witness:project-config-comments:end
+        // sirno:witness:project-config:end
 
         if !config.upstreams.is_empty() {
             self.out.push('\n');
@@ -677,25 +677,25 @@ impl ConfigRenderer {
         if let Some(repo) = &config.repo {
             self.out.push('\n');
             self.push_table("repo");
-            // sirno:witness:project-config-comments:begin
+            // sirno:witness:project-config:begin
             self.push_field(
                 "members",
                 &repo.members,
                 "Repository files, directories, or globs scanned for witness blocks.",
             )?;
-            // sirno:witness:project-config-comments:end
+            // sirno:witness:project-config:end
         }
 
         self.out.push('\n');
         self.push_table("witness");
-        // sirno:witness:project-config-comments:begin
+        // sirno:witness:project-config:begin
         self.push_witness_delimiters(&config.witness.delimiters)?;
-        // sirno:witness:project-config-comments:end
+        // sirno:witness:project-config:end
 
         if config.check.has_explicit_flags() {
             self.out.push('\n');
             self.push_table("check");
-            // sirno:witness:project-config-comments:begin
+            // sirno:witness:project-config:begin
             if let Some(render) = config.check.render {
                 self.push_field(
                     "render",
@@ -703,7 +703,7 @@ impl ConfigRenderer {
                     "Require generated footers to match current metadata during checks.",
                 )?;
             }
-            // sirno:witness:project-config-comments:end
+            // sirno:witness:project-config:end
         }
 
         Ok(())
@@ -728,7 +728,7 @@ impl ConfigRenderer {
         Ok(())
     }
 
-    // sirno:witness:project-config-comments:begin
+    // sirno:witness:project-config:begin
     fn push_witness_delimiters(
         &mut self, delimiters: &[WitnessDelimiterSettings],
     ) -> Result<(), toml::ser::Error> {
@@ -748,7 +748,7 @@ impl ConfigRenderer {
         }
         Ok(())
     }
-    // sirno:witness:project-config-comments:end
+    // sirno:witness:project-config:end
 
     fn push_bare_field<T: Serialize + ?Sized>(
         &mut self, name: &str, value: &T,
@@ -772,7 +772,7 @@ impl ConfigRenderer {
                 self.out.push('\n');
             }
             self.push_table(&format!("upstreams.{domain}"));
-            // sirno:witness:project-config-comments:begin
+            // sirno:witness:project-config:begin
             if index == 0 {
                 self.out
                     .push_str(
@@ -784,7 +784,7 @@ impl ConfigRenderer {
                     "# Optional mist selects the imported portion from the upstream project.\n",
                 );
             }
-            // sirno:witness:project-config-comments:end
+            // sirno:witness:project-config:end
             self.push_bare_field("git", &upstream.git)?;
             if let Some(branch) = &upstream.branch {
                 self.push_bare_field("branch", branch)?;

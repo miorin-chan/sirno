@@ -4,7 +4,7 @@ desc: A working style that uses named concepts to compress project knowledge.
 category:
   - concept
 belongs:
-  - development-style
+  - methodology
 prerequisite:
   - concept
 refines:
