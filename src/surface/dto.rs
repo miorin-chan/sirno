@@ -910,9 +910,9 @@ pub struct SkillWrapperResult {
     pub message: String,
 }
 
-/// Result of moving a configured repository path.
+/// Result of moving the configured Sirno Lake path.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MovePathResult {
+pub struct LakeMoveResult {
     /// Whether the command completed successfully.
     pub ok: bool,
     /// Whether the filesystem path actually moved.

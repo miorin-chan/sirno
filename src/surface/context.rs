@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
-use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -16,7 +15,7 @@ use crate::surface::dto::{
     ArtifactRenameRequest, ConfigCommentResult, CwdResult, EntryFileResult, EntryNewRequest,
     EntryPathsRequest, EntryReadMetadataFields, EntryReadMetadataValue, EntryReadRequest,
     EntryReadResult, EntryRenameResult, LakeCheckResult, LakeInitRequest, LakeInitResult,
-    MistIntakeResult, MistStatusResult, MovePathResult, PathRecord, QueryColumn,
+    LakeMoveResult, MistIntakeResult, MistStatusResult, PathRecord, QueryColumn,
     QueryColumnSelection, QueryColumns, QueryRequest, QueryResponse, QueryResults, QueryRun,
     RenderResult, RgRequest, RgResult, SkillResourceContext, SkillWrapperRecord,
     SkillWrapperResult, StatusBlockers, StatusCheckPolicy, StatusRequest, StatusResult,
@@ -754,19 +753,15 @@ impl SurfaceContext {
 
     /// Move the configured Sirno Lake.
     // sirno:witness:lake-commands:begin
-    pub fn lake_move(&self, lake: PathBuf) -> Result<MovePathResult, CommandError> {
+    pub fn lake_move(&self, lake: PathBuf) -> Result<LakeMoveResult, CommandError> {
         let config = SirnoConfig::from_file(&self.config_path)?;
         let old_lake = config.resolve_lake(&self.config_path);
         let config = config.with_lake(lake);
         config.validate_for_file(&self.config_path)?;
         let new_lake = config.resolve_lake(&self.config_path);
-        let moved = move_configured_path_and_write_config(
-            &old_lake,
-            &new_lake,
-            &config,
-            &self.config_path,
-        )?;
-        Ok(MovePathResult {
+        let moved = move_lake_directory(&old_lake, &new_lake)?;
+        config.write(&self.config_path)?;
+        Ok(LakeMoveResult {
             ok: true,
             moved,
             old_path: display_path(&old_lake),
@@ -1042,215 +1037,50 @@ fn write_upstream_file_or_remove(path: &Path, file: &UpstreamFile) -> Result<(),
     Ok(())
 }
 
-fn move_configured_path_and_write_config(
-    source: &Path, destination: &Path, config: &SirnoConfig, config_path: &Path,
-) -> Result<bool, CommandError> {
-    let move_result = move_configured_path(source, destination)?;
-    if let Err(config_error) = config.write(config_path) {
-        if move_result.moved()
-            && let Err(rollback) = rollback_configured_path(source, destination, move_result)
-        {
-            return Err(CommandError::MoveConfigWriteRollback {
-                source_path: source.to_path_buf(),
-                destination_path: destination.to_path_buf(),
-                source: Box::new(config_error),
-                rollback,
-            });
-        }
-        return Err(CommandError::Config(config_error));
-    }
-    Ok(move_result.moved())
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ConfiguredPathMove {
-    Unchanged,
-    Direct,
-    Nested,
-}
-
-impl ConfiguredPathMove {
-    fn moved(self) -> bool {
-        !matches!(self, Self::Unchanged)
-    }
-}
-
-fn move_configured_path(
-    source: &Path, destination: &Path,
-) -> Result<ConfiguredPathMove, CommandError> {
+fn move_lake_directory(source: &Path, destination: &Path) -> Result<bool, CommandError> {
     if source == destination {
-        return Ok(ConfiguredPathMove::Unchanged);
+        return Ok(false);
     }
-
-    ensure_move_destination_missing(destination)?;
-    if destination.starts_with(source) {
-        move_configured_path_nested(source, destination)?;
-        return Ok(ConfiguredPathMove::Nested);
-    }
-
-    create_move_destination_parent(destination)?;
-    fs::rename(source, destination).map_err(|error| CommandError::MovePath {
-        source_path: source.to_path_buf(),
-        destination_path: destination.to_path_buf(),
-        source: error,
-    })?;
-    Ok(ConfiguredPathMove::Direct)
-}
-
-fn ensure_move_destination_missing(destination: &Path) -> Result<(), CommandError> {
     match fs::symlink_metadata(destination) {
-        | Ok(_) => Err(CommandError::MoveDestinationExists(destination.to_path_buf())),
-        | Err(source) if source.kind() == ErrorKind::NotFound => Ok(()),
-        | Err(source) => {
-            Err(CommandError::ReadMoveDestination { path: destination.to_path_buf(), source })
+        | Ok(_) => return Err(CommandError::MoveDestinationExists(destination.to_path_buf())),
+        | Err(error) if error.kind() == ErrorKind::NotFound => {}
+        | Err(error) => {
+            return Err(CommandError::MovePath {
+                source_path: source.to_path_buf(),
+                destination_path: destination.to_path_buf(),
+                source: error,
+            });
         }
     }
-}
 
-fn create_move_destination_parent(destination: &Path) -> Result<(), CommandError> {
-    let Some(parent) = move_destination_parent(destination) else {
-        return Ok(());
-    };
-    create_move_destination_parent_io(destination).map_err(|source| {
-        CommandError::CreateMoveDestinationParent { path: parent.to_path_buf(), source }
-    })
-}
-
-fn move_configured_path_nested(source: &Path, destination: &Path) -> Result<(), CommandError> {
-    let staging_parent = move_staging_parent(source);
-    let staging = move_staging_path(source).map_err(|source| {
-        CommandError::PrepareMoveStagingPath { path: staging_parent.to_path_buf(), source }
-    })?;
-
-    fs::rename(source, &staging).map_err(|error| CommandError::MovePath {
+    let map_io = |source_err| CommandError::MovePath {
         source_path: source.to_path_buf(),
         destination_path: destination.to_path_buf(),
-        source: error,
-    })?;
-
-    if let Err(error) = create_move_destination_parent_io(destination) {
-        if let Err(rollback) = rollback_nested_staging_path(&staging, source, destination) {
-            return Err(CommandError::MovePathRollback {
-                source_path: source.to_path_buf(),
-                destination_path: destination.to_path_buf(),
-                staging_path: staging,
-                source: error,
-                rollback,
-            });
-        }
-        let parent = move_destination_parent(destination)
-            .expect("destination parent exists after create failed");
-        return Err(CommandError::CreateMoveDestinationParent {
-            path: parent.to_path_buf(),
-            source: error,
-        });
-    }
-
-    if let Err(error) = fs::rename(&staging, destination) {
-        if let Err(rollback) = rollback_nested_staging_path(&staging, source, destination) {
-            return Err(CommandError::MovePathRollback {
-                source_path: source.to_path_buf(),
-                destination_path: destination.to_path_buf(),
-                staging_path: staging,
-                source: error,
-                rollback,
-            });
-        }
-        return Err(CommandError::MovePath {
-            source_path: source.to_path_buf(),
-            destination_path: destination.to_path_buf(),
-            source: error,
-        });
-    }
-
-    Ok(())
-}
-
-fn rollback_configured_path(
-    source: &Path, destination: &Path, move_result: ConfiguredPathMove,
-) -> std::io::Result<()> {
-    match move_result {
-        | ConfiguredPathMove::Unchanged => Ok(()),
-        | ConfiguredPathMove::Direct => fs::rename(destination, source),
-        | ConfiguredPathMove::Nested => rollback_nested_destination(source, destination),
-    }
-}
-
-fn rollback_nested_destination(source: &Path, destination: &Path) -> std::io::Result<()> {
-    let staging = move_staging_path(source)?;
-    fs::rename(destination, &staging)?;
-    remove_empty_nested_destination_parent(source, destination)?;
-    fs::rename(staging, source)
-}
-
-fn rollback_nested_staging_path(
-    staging: &Path, source: &Path, destination: &Path,
-) -> std::io::Result<()> {
-    remove_empty_nested_destination_parent(source, destination)
-        .and_then(|()| fs::rename(staging, source))
-}
-
-fn remove_empty_nested_destination_parent(
-    source: &Path, destination: &Path,
-) -> std::io::Result<()> {
-    let mut path = destination.parent();
-    while let Some(parent) = path {
-        if !parent.starts_with(source) {
-            break;
-        }
-
-        match fs::remove_dir(parent) {
-            | Ok(()) => {}
-            | Err(error) if error.kind() == ErrorKind::NotFound => {}
-            | Err(error) => return Err(error),
-        }
-
-        if parent == source {
-            break;
-        }
-        path = parent.parent();
-    }
-    Ok(())
-}
-
-fn move_destination_parent(destination: &Path) -> Option<&Path> {
-    destination.parent().filter(|parent| !parent.as_os_str().is_empty())
-}
-
-fn create_move_destination_parent_io(destination: &Path) -> std::io::Result<()> {
-    let Some(parent) = move_destination_parent(destination) else {
-        return Ok(());
+        source: source_err,
     };
-    fs::create_dir_all(parent)
-}
 
-fn move_staging_parent(source: &Path) -> &Path {
-    source
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-}
-
-fn move_staging_path(source: &Path) -> std::io::Result<PathBuf> {
-    let parent = move_staging_parent(source);
-    let source_name = source.file_name().map(OsString::from).unwrap_or_else(|| "path".into());
-
-    for index in 0..1000 {
-        let mut name = OsString::from(".sirno-move-");
-        name.push(&source_name);
-        name.push(format!("-{}-{index}", std::process::id()));
-        let candidate = parent.join(name);
-        match fs::symlink_metadata(&candidate) {
-            | Ok(_) => {}
-            | Err(error) if error.kind() == ErrorKind::NotFound => return Ok(candidate),
-            | Err(error) => return Err(error),
+    if destination.starts_with(source) {
+        let staging_parent = source
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let staging_dir = tempfile::Builder::new()
+            .prefix(".sirno-move-")
+            .tempdir_in(staging_parent)
+            .map_err(map_io)?;
+        let staged = staging_dir.path().join("lake");
+        fs::rename(source, &staged).map_err(map_io)?;
+        if let Some(parent) = destination.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+            fs::create_dir_all(parent).map_err(map_io)?;
         }
+        fs::rename(&staged, destination).map_err(map_io)?;
+    } else {
+        if let Some(parent) = destination.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+            fs::create_dir_all(parent).map_err(map_io)?;
+        }
+        fs::rename(source, destination).map_err(map_io)?;
     }
-
-    Err(std::io::Error::new(
-        ErrorKind::AlreadyExists,
-        format!("move staging paths are unavailable near {}", parent.display()),
-    ))
+    Ok(true)
 }
 
 /// Paths and settings a Tide report needs.
@@ -2465,6 +2295,26 @@ exact_terms = ["compresses"]
             !fs::read_to_string(projection.join("concept.md"))
                 .unwrap()
                 .contains(crate::render::BEGIN_LINKS_GUARD)
+        );
+    }
+
+    #[test]
+    fn lake_move_handles_direct_and_nested_destinations() {
+        let temp = tempfile::tempdir().unwrap();
+        let config_path = temp.path().join(CONFIG_FILE_NAME);
+        let context = SurfaceContext::new(config_path.clone());
+        context.lake_init(LakeInitRequest { lake: Some(PathBuf::from("docs")) }).unwrap();
+
+        let nested = context.lake_move(PathBuf::from("docs/lake")).unwrap();
+        assert!(nested.moved);
+        assert!(temp.path().join("docs/lake/name.md").exists());
+
+        let direct = context.lake_move(PathBuf::from(".sirno/lake")).unwrap();
+        assert!(direct.moved);
+        assert!(temp.path().join(".sirno/lake/name.md").exists());
+        assert_eq!(
+            SirnoConfig::from_file(&config_path).unwrap().lake.path,
+            Path::new(".sirno/lake")
         );
     }
 }
