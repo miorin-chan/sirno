@@ -39,8 +39,8 @@ A test may witness an *entry* when the test itself is the relevant code.
 A *repository witness* block opens with `sirno:witness:<entry-address>:begin`
 and closes with `sirno:witness:<entry-address>:end`.
 The opening and closing *entry addresses* must match.
-The *witness delimiter* defines the configured marker shapes and capture rules,
-and *witness lookup* defines the scan over `[repo].members`
+*Witness lookup* defines the configured delimiter capture rules,
+the scan over `[repo].members`, malformed-delimiter diagnostics,
 and the rename rewrites that follow `sirno entry rename`.
 
 The *entry* body may explain how to find or interpret evidence as fallback guidance.
@@ -67,7 +67,5 @@ If the evidence exists but is hard to interpret,
 the *entry* body can explain what a reviewer should look for.
 The *entry address* remains the query key.
 
-*Witness lookup* defines how Sirno represents resolved evidence.
-How malformed evidence is reported is *witness integrity*.
-This *entry* stays the front door;
-its neighborhood carries the precise mechanics.
+*Witness lookup* defines how Sirno resolves evidence and reports malformed delimiters.
+This *entry* stays the front door for *repository* evidence.

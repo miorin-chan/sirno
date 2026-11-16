@@ -8,7 +8,8 @@ belongs:
 prerequisite:
   - agent-skills
   - repository-editing-discipline
-  - lake-review
+  - structural-check
+  - tide
   - versioning
 ---
 

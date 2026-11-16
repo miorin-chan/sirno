@@ -31,7 +31,7 @@ pub enum TideSource {
 ///
 /// Invariant: the tuple `(ripple, field, direction, neighbor)` fully identifies the workitem.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-// sirno:witness:tide-workitem:begin
+// sirno:witness:tide:begin
 pub struct TideWorkitem {
     /// Changed entry that produced the workitem.
     pub ripple: EntryAddress,
@@ -52,7 +52,7 @@ impl TideWorkitem {
         Self { ripple, field: field.into(), direction, neighbor }
     }
 }
-// sirno:witness:tide-workitem:end
+// sirno:witness:tide:end
 
 /// One tide workitem with the sides that produced it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

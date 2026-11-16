@@ -4,7 +4,7 @@ desc: The read-only review report that lists entries near each change since Anch
 category:
   - concept
 belongs:
-  - lake-review
+  - lake
   - anchor
 prerequisite:
   - anchor
@@ -22,6 +22,9 @@ It is a local refinement of *versioning*.
 Every changed *entry* is a *ripple*.
 Each *ripple* produces one *wave* of *tide workitems*
 through the structural relation entries' tide policies.
+A *tide workitem* is identified by the tuple `(ripple, field, direction, neighbor)`
+with no separate workitem id,
+and carries the source list (`lake`, `anchor`, or both) that produced it.
 The *tide* is the union of all workitems across every *wave*.
 
 ```mermaid
@@ -57,7 +60,6 @@ Tide is the subsystem boundary.
 These related entries are the review route through the local mechanics:
 
 - *Ripple* defines entry-level lake deltas.
-- *Tide Workitem* defines the review suggestion tuple.
 - *Structural Link Policy* defines which edges produce workitems.
 - *Tide Commands* defines CLI and MCP command spelling and behavior.
 

@@ -6,7 +6,7 @@ category:
   - proposal
 belongs:
   - sirno
-  - lake-review
+  - tide
 prerequisite:
   - structural
   - witness

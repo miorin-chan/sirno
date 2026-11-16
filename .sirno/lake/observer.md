@@ -5,7 +5,7 @@ category:
   - concept
   - proposal
 belongs:
-  - lake-review
+  - lake
 prerequisite:
   - anchor
   - ripple

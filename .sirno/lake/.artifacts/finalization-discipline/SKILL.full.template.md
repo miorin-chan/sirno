@@ -53,7 +53,7 @@ Call `sirno_cwd` again before switching projects in the same server process.
 
 2. Review the design as a reader.
    Read the changed entries and the entries that govern the review boundary.
-   At minimum, read the relevant changed entries plus `lake-review`, `anchor`, `tide`,
+   At minimum, read the relevant changed entries plus `structural-check`, `anchor`, `tide`,
    and `versioning`.
    When skill packages changed, read `agent-skills` and `skill-synthesis-discipline`.
    When repository evidence changed, use `sirno_entry_witness` to inspect the affected entries.

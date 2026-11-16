@@ -40,7 +40,8 @@ Read these entries when changing the lake model:
 | namespaces | `lake-namespace` | Domain prefixes, folder-backed lakelets, and domain ownership. |
 | upstreams | `upstream` | Git-backed upstream declarations, lockfile pins, and glaciers. |
 | commands | `lake-commands` | Lake initialization and reservoir path movement. |
-| review | `lake-review` | Structural validation, Anchor baselines, Tide, and versioning. |
+| review | `structural-check` | Structural validation, footer freshness, and witness checks. |
+| history | `tide` | Anchor baselines and dependency review reports. |
 
 `[lake].ignore` lists paths relative to the reservoir root that Sirno skips,
 covering each path and its descendants so adjacent tool state such as `.obsidian`

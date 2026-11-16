@@ -4,7 +4,8 @@ desc: A Sirno-owned footer that projects selected metadata fields as links.
 category:
   - concept
 belongs:
-  - generated-navigation
+  - structural
+  - misty-lake
 prerequisite:
   - structural
 ---

@@ -4,7 +4,7 @@ name: Structural Link Check
 category:
   - concept
 belongs:
-  - lake-review
+  - lake
 prerequisite:
   - metadata
   - generated-footer

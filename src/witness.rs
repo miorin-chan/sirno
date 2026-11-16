@@ -254,7 +254,7 @@ impl WitnessIndex {
         self.records_by_entry.keys()
     }
 
-    // sirno:witness:witness-integrity:begin
+    // sirno:witness:witness-lookup:begin
     pub(crate) fn orphan_delimiters(&self) -> &[WitnessDelimiterToken] {
         &self.orphan_delimiters
     }
@@ -262,7 +262,7 @@ impl WitnessIndex {
     fn set_orphan_delimiters(&mut self, orphan_delimiters: Vec<WitnessDelimiterToken>) {
         self.orphan_delimiters = orphan_delimiters;
     }
-    // sirno:witness:witness-integrity:end
+    // sirno:witness:witness-lookup:end
 
     fn resolved_delimiter_keys(&self) -> BTreeSet<WitnessDelimiterKey> {
         self.records_by_entry
@@ -589,7 +589,7 @@ impl WitnessSettings {
 }
 
 // sirno:witness:witness-lookup:begin
-// sirno:witness:witness-delimiter:begin
+// sirno:witness:witness-lookup:begin
 struct WitnessDelimiterRegex {
     index: usize,
     begin: Regex,
@@ -695,7 +695,7 @@ impl<'a> WitnessLocator<'a> {
         WitnessSpan { start_line, start_column, end_line, end_column }
     }
 }
-// sirno:witness:witness-delimiter:end
+// sirno:witness:witness-lookup:end
 // sirno:witness:witness-lookup:end
 
 /// Error raised while scanning repository witnesses.

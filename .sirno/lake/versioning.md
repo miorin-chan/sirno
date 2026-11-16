@@ -4,7 +4,7 @@ name: Versioning
 category:
   - concept
 belongs:
-  - lake-review
+  - lake
   - anchor
 prerequisite:
   - lake

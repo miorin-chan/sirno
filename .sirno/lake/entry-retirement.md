@@ -6,7 +6,7 @@ category:
   - proposal
 belongs:
   - entry
-  - lake-review
+  - tide
 prerequisite:
   - observer
   - entry

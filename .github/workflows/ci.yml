@@ -10,7 +10,7 @@ env:
   RUSTUP_TOOLCHAIN: stable
 
 jobs:
-  # sirno:witness:repository-verification:begin
+  # sirno:witness:project-self-application:begin
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -33,4 +33,4 @@ jobs:
           target/debug/sirno mist render
           target/debug/sirno status --mode review
           git diff --exit-code
-  # sirno:witness:repository-verification:end
+  # sirno:witness:project-self-application:end

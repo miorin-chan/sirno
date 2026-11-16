@@ -4,7 +4,7 @@ name: Anchor
 category:
   - concept
 belongs:
-  - lake-review
+  - lake
 prerequisite:
   - lake
   - project-config

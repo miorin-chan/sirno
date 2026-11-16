@@ -4,7 +4,7 @@ desc: Projection and Tide behavior for structural links.
 category:
   - concept
 belongs:
-  - generated-navigation
+  - generated-footer
 prerequisite:
   - structural
   - generated-footer

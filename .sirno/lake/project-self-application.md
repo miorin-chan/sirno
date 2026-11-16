@@ -41,4 +41,8 @@ Then Sirno can answer both sides of a design question:
 what does this *entry* mean,
 and where is it witnessed?
 
+Continuous integration verifies this repository on each push and pull request:
+Rust formatting, unit tests, strict Clippy, default mist rendering,
+clean `sirno status --mode review`, and a clean tracked Git worktree.
+
 The reader-facing speaking positions and italics convention live in `perspective-and-terms`.

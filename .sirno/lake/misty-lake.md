@@ -28,7 +28,7 @@ and intake back into the reservoir.
 The concept includes the projection pieces that make a lake visible outside its canonical store:
 `query` selects entries,
 `mist` stores a reusable selector and render settings,
-and `generated-navigation` owns the Sirno-generated navigation surface.
+and `generated-footer` owns the Sirno-generated navigation surface.
 Changes to selection, rendered layout, editable projections, generated navigation,
 or intake behavior should read those entries together.
 
