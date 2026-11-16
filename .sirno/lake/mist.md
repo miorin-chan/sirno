@@ -7,7 +7,7 @@ belongs:
   - misty-lake
 prerequisite:
   - query
-  - reservoir
+  - lake
 refines:
   - query
 ---

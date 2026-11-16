@@ -5,7 +5,6 @@ category:
   - concept
 belongs:
   - lake
-  - lake-composition
 prerequisite:
   - lake
   - entry
@@ -13,40 +12,25 @@ prerequisite:
 
 A *lake namespace* is the folder-backed address space inside a Sirno Lake.
 
-The namespace model separates address syntax from storage ownership.
-An *entry domain* is the address prefix.
-A *lakelet* is the lake folder that realizes that prefix.
-A *local lakelet* is project-owned.
-A *glacier* is owned by crystallization.
-A *lake sheaf* is the resolved addressable view after lakelets are composed.
+The namespace model separates address syntax from storage ownership:
 
 | Term | Role |
 |---|---|
 | Entry domain | A non-final entry-address atom used as a namespace prefix. |
-| Lakelet | The folder-backed namespace surface for an entry domain. |
+| Lakelet | The folder inside the lake that realizes an entry domain. |
 | Local lakelet | A project-owned editable lakelet. |
-| Glacier | A lakelet owned by crystallization. |
-| Lake sheaf | The resolved entry surface formed from local lakelets and glaciers. |
+| Glacier | A lakelet owned and populated by upstream crystallization. |
 
-The domain is the name.
-The lakelet is the storage surface.
-For example,
-`lake/core/design.md` creates the `core.` domain,
-uses `lake/core/` as the lakelet,
-and resolves the entry as `core.design`.
-
-Namespaces can nest.
-For example,
-`lake/core/runtime/scheduler.md` creates the `core.runtime.` domain
+The domain is the name; the lakelet is the storage surface.
+For example, `lake/core/design.md` creates the `core.` domain,
+uses `lake/core/` as the lakelet, and resolves the entry as `core.design`.
+Namespaces can nest: `lake/core/runtime/scheduler.md` creates the `core.runtime.` domain
 and resolves the entry as `core.runtime.scheduler`.
-The namespace boundary is the domain prefix,
-not its depth in the lake directory.
 
 Ownership is exclusive at a domain path.
-Project-owned files make a local lakelet.
-An upstream declaration can claim the same domain as a glacier,
-but crystallization rejects that claim while project-owned files occupy the path.
+Project-owned files form an implicit local lakelet with no registration in `Sirno.toml`.
+An upstream declaration can claim a domain as a glacier,
+and crystallization refuses to overwrite a domain while project-owned local files occupy it.
 
-Tide compares entries by flattened entry address.
-Sirno keeps no separate namespace or lakelet baselines.
-Git records the folder history.
+Tide compares entries by flattened entry address,
+and Git records the folder history across domains.

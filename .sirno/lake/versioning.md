@@ -7,7 +7,7 @@ belongs:
   - lake-review
   - anchor
 prerequisite:
-  - reservoir
+  - lake
   - anchor
 ---
 

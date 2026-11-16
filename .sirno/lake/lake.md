@@ -12,58 +12,45 @@ prerequisite:
 The Sirno Lake is the configured set of Markdown *entries*.
 It is the `lake` form in a Sirno-managed project:
 canonical, addressable design knowledge that repository material can actualize or witness.
-The default reservoir path is `.sirno/lake`.
 
-The name keeps Sirno's Cirno influence visible.
-It echoes Misty Lake and recasts the project design source as a Misty Lake of Knowledge:
-quiet enough to read,
-but structured enough that changes leave visible *ripples*.
-
-The reservoir and mist design keeps *lake* as the conceptual entry set.
-The *reservoir* stores the canonical lake.
-A *mist* selects entries from the reservoir.
-A *misty lake* is the projected workspace that people and agents read,
-edit, and receive rendered output in.
+The tracked reservoir directory stores authored lake content.
+Its default path is `.sirno/lake` next to `Sirno.toml`.
+It holds the tracked Markdown *entries* and lake-owned *entry artifacts*
+that Tide, query, upstream crystallization, and Git treat as canonical.
+A *mist* selects entries from that reservoir and renders them into a *misty lake* workspace
+for local reading, generated navigation, and editing.
+Intake writes accepted mist ripples back into the reservoir before a commit accepts them.
 
 The *lake* is a human-readable intermediate representation:
 text first, structured enough for tools,
 and compact enough for humans and agents to inspect locally.
-Git versions the *lake*,
-and Tide compares it against *Anchor*, a Git revision.
-The reservoir is the versioned lake surface.
-Misty lakes remain projected working surfaces.
+Git versions the reservoir and Sirno control files,
+and Tide compares the lake against Anchor, a Git revision.
 
-The *lake* should feel like a set of well-named design cards.
-Each card has enough prose to be useful on its own,
-but it also participates in a larger graph through metadata.
-The graph is intentionally small:
+Each *entry* has enough prose to be useful on its own,
+while participating in a small explicit graph through metadata:
 classification, belonging, prerequisites, refinement, and *witnesses*.
-That small set is enough to navigate without turning the *lake* into a separate database language.
 
-The Sirno Lake entry is the front door for the lake neighborhood.
-It routes readers to smaller review neighborhoods
-instead of owning every leaf concept directly.
 Read these entries when changing the lake model:
 
 | Area | Entry | Local claim |
 |---|---|---|
 | entry shape | `entry` | Markdown files, metadata, prose, and addressable design objects. |
-| canonical store | `reservoir` | The tracked authored lake store. |
 | projection | `misty-lake` | Selection, rendered workspaces, generated navigation, and intake. |
-| composition | `lake-composition` | Namespaces, lakelets, upstreams, and crystallized glaciers. |
-| commands | `lake-commands` | Lake initialization, checking, and reservoir movement. |
-| review | `lake-review` | Structural validation, accepted baselines, Tide, and versioning. |
+| namespaces | `lake-namespace` | Domain prefixes, folder-backed lakelets, and domain ownership. |
+| upstreams | `upstream` | Git-backed upstream declarations, lockfile pins, and glaciers. |
+| commands | `lake-commands` | Lake initialization and reservoir path movement. |
+| review | `lake-review` | Structural validation, Anchor baselines, Tide, and versioning. |
 
-Some files under a *lake* root may belong to adjacent tools.
-`[lake].ignore` lists paths relative to the reservoir root.
-An ignored path covers the path itself and its descendants.
-This lets a *lake* contain editor state such as `.obsidian`
-without making that state part of the Sirno *entry* set.
+`[lake].ignore` lists paths relative to the reservoir root that Sirno skips,
+covering each path and its descendants so adjacent tool state such as `.obsidian`
+stays outside the parsed *entry* set.
 
 The *lake* should avoid becoming either a glossary or a backlog.
-A glossary *entry* may define a word without carrying design pressure.
-A backlog item may describe work without preserving the concept behind it.
 An *entry* should name durable project knowledge:
 why a commitment exists,
 how it connects to broader design,
 and where implementation evidence should be found when that evidence exists.
+
+The *repository witnesses* for this entry show the entry directory root,
+check settings, report shape, and write path that treat the reservoir as parsed lake storage.

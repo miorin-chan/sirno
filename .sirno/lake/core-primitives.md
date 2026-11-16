@@ -16,7 +16,7 @@ prerequisite:
   - structural-check
   - mist
   - generated-footer
-  - crystallization
+  - upstream
   - meta-registry
   - observer
   - entry-retirement
@@ -169,7 +169,7 @@ The options are candidates, not a ranking.
 
 This *entry* is transitional.
 It amends `structural`, `witness`, `anchor`, `query`, `tide`, `structural-check`, `mist`,
-`generated-footer`, `crystallization`, and `meta-registry`,
+`generated-footer`, `upstream`, and `meta-registry`,
 and it generalizes `observer` and the grounding in `entry-retirement`.
 It lists them as prerequisites,
 so a change to any of them puts this *entry* in the Tide report.

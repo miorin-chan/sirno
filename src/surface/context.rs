@@ -1685,13 +1685,13 @@ fn entry_directory_check_settings(
 /// Return the glacier domains that crystallization owns.
 ///
 /// A domain becomes a glacier once `.sirno/upstream.toml` records its crystallized pin.
-// sirno:witness:glacier:begin
+// sirno:witness:upstream:begin
 fn glacier_domains(config_path: &Path) -> Result<BTreeSet<EntryAtom>, CommandError> {
     let upstream_file =
         UpstreamFile::from_file_if_exists(UpstreamFile::path_for_config(config_path))?;
     Ok(upstream_file.map(|file| file.upstreams.into_keys().collect()).unwrap_or_default())
 }
-// sirno:witness:glacier:end
+// sirno:witness:upstream:end
 
 fn projection_check_settings(
     config_path: &Path, config: &SirnoConfig, mist: &MistSpec, glaciers: BTreeSet<EntryAtom>,

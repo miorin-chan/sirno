@@ -7,7 +7,7 @@ belongs:
   - sirno
 prerequisite:
   - repo
-  - reservoir
+  - lake
 ---
 
 `Sirno.toml` marks a *repository* as Sirno-managed.

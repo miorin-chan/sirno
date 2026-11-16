@@ -28,15 +28,15 @@ use crate::witness::{WitnessCheckSettings, WitnessError};
 ///
 /// Invariant: `root` is the directory containing Sirno Lake Markdown entry files.
 #[derive(Clone, Debug, PartialEq, Eq)]
-// sirno:witness:reservoir:begin
+// sirno:witness:lake:begin
 pub struct EntryDirectory {
     root: PathBuf,
 }
-// sirno:witness:reservoir:end
+// sirno:witness:lake:end
 
 /// Check report for a Sirno Lake entry directory.
 #[derive(Debug)]
-// sirno:witness:reservoir:begin
+// sirno:witness:lake:begin
 pub struct EntryDirectoryReport {
     root: PathBuf,
     entries: Vec<Entry>,
@@ -47,11 +47,11 @@ pub struct EntryDirectoryReport {
     meta: MetaRegistry,
     structural: StructuralSettings,
 }
-// sirno:witness:reservoir:end
+// sirno:witness:lake:end
 
 /// Settings for checking a Sirno Lake entry directory.
 #[derive(Clone, Debug, PartialEq, Eq)]
-// sirno:witness:reservoir:begin
+// sirno:witness:lake:begin
 pub struct EntryDirectoryCheckSettings {
     /// Check generated footer freshness.
     pub render: bool,
@@ -69,7 +69,7 @@ pub struct EntryDirectoryCheckSettings {
     /// and ordinary entry commands refuse to change them.
     pub glaciers: BTreeSet<EntryAtom>,
 }
-// sirno:witness:reservoir:end
+// sirno:witness:lake:end
 
 impl Default for EntryDirectoryCheckSettings {
     fn default() -> Self {
@@ -86,17 +86,17 @@ impl Default for EntryDirectoryCheckSettings {
 
 impl EntryDirectoryCheckSettings {
     /// Return true when a root-relative path is ignored.
-    // sirno:witness:reservoir:begin
+    // sirno:witness:lake:begin
     pub fn ignores(&self, relative_path: &Path) -> bool {
         self.ignore.iter().any(|ignored| {
             !ignored.as_os_str().is_empty()
                 && (relative_path == ignored || relative_path.starts_with(ignored))
         })
     }
-    // sirno:witness:reservoir:end
+    // sirno:witness:lake:end
 
     /// Return the glacier domain that owns `id`, when one does.
-    // sirno:witness:glacier:begin
+    // sirno:witness:upstream:begin
     pub fn glacier_domain(&self, id: &EntryAddress) -> Option<&EntryAtom> {
         self.glaciers.iter().find(|domain| id.starts_with_domain(domain))
     }
@@ -111,7 +111,7 @@ impl EntryDirectoryCheckSettings {
             | None => Ok(()),
         }
     }
-    // sirno:witness:glacier:end
+    // sirno:witness:upstream:end
 }
 
 impl EntryDirectoryReport {
@@ -235,7 +235,7 @@ pub struct EntryRenameReport {
     changed_paths: Vec<PathBuf>,
 }
 
-// sirno:witness:glacier:begin
+// sirno:witness:upstream:begin
 /// Result of replacing one glacier.
 #[derive(Debug)]
 pub struct GlacierReport {
@@ -243,7 +243,7 @@ pub struct GlacierReport {
     domain: EntryAtom,
     changed_paths: Vec<PathBuf>,
 }
-// sirno:witness:glacier:end
+// sirno:witness:upstream:end
 
 impl EntryRenameReport {
     /// Entry address before the rename.
@@ -707,7 +707,7 @@ impl EntryDirectory {
     }
 
     /// Check this Sirno Lake entry directory with explicit settings.
-    // sirno:witness:reservoir:begin
+    // sirno:witness:lake:begin
     pub fn check_with_settings(
         &self, mode: CheckMode, settings: &EntryDirectoryCheckSettings,
     ) -> Result<EntryDirectoryReport, EntryDirectoryError> {
@@ -731,12 +731,12 @@ impl EntryDirectory {
             structural: loaded.structural,
         })
     }
-    // sirno:witness:reservoir:end
+    // sirno:witness:lake:end
 
     /// Initialize this directory with ordinary seed entries.
     ///
     /// Existing entry files are never overwritten.
-    // sirno:witness:reservoir:begin
+    // sirno:witness:lake:begin
     pub fn init(&self) -> Result<Vec<PathBuf>, EntryDirectoryError> {
         trace!("init_entry_directory begin: root={}", self.root.display());
         fs::create_dir_all(&self.root)?;
@@ -748,13 +748,13 @@ impl EntryDirectory {
         trace!("init_entry_directory end: entries={}", paths.len());
         Ok(paths)
     }
-    // sirno:witness:reservoir:end
+    // sirno:witness:lake:end
 
     /// Create one Sirno Lake Markdown entry file in this directory.
     ///
     /// The entry directory is created if needed.
     /// Existing entry files are never overwritten.
-    // sirno:witness:reservoir:begin
+    // sirno:witness:lake:begin
     pub fn create_entry(&self, entry: &Entry) -> Result<PathBuf, EntryDirectoryError> {
         trace!("create_entry_file begin: root={} id={}", self.root.display(), entry.id);
         fs::create_dir_all(&self.root)?;
@@ -762,7 +762,7 @@ impl EntryDirectory {
         trace!("create_entry_file end: path={}", path.display());
         Ok(path)
     }
-    // sirno:witness:reservoir:end
+    // sirno:witness:lake:end
 
     /// Rename one entry address and every structural link reference that names it.
     ///
@@ -907,7 +907,7 @@ impl EntryDirectory {
     }
 
     /// Replace managed Markdown entries and lake-owned artifacts while preserving ignored paths.
-    // sirno:witness:reservoir:begin
+    // sirno:witness:lake:begin
     pub fn write_with_artifacts(
         &self, entries: &[Entry], artifacts: &[EntryArtifact], ignore: Vec<PathBuf>,
     ) -> Result<Vec<PathBuf>, EntryDirectoryError> {
@@ -925,12 +925,12 @@ impl EntryDirectory {
         trace!("write_entry_directory end: entries={}", paths.len());
         Ok(paths)
     }
-    // sirno:witness:reservoir:end
+    // sirno:witness:lake:end
 
     /// Replace one glacier.
     ///
     /// The glacier domain must be empty or already owned by crystallization.
-    // sirno:witness:glacier:begin
+    // sirno:witness:upstream:begin
     pub fn replace_glacier(
         &self, domain: &EntryAtom, entries: &[Entry], artifacts: &[EntryArtifact],
         settings: &EntryDirectoryCheckSettings,
@@ -961,14 +961,14 @@ impl EntryDirectory {
         trace!("replace_glacier end: domain={} changed={}", domain, changed_paths.len());
         Ok(GlacierReport { root: self.root.clone(), domain: domain.clone(), changed_paths })
     }
-    // sirno:witness:glacier:end
+    // sirno:witness:upstream:end
 
     /// Require a glacier domain to be empty or already owned by crystallization.
     ///
     /// A domain listed in `settings.glaciers` is owned by crystallization.
     /// Any other domain must hold no entry files or artifacts,
     /// so crystallization never replaces a project-owned local lakelet.
-    // sirno:witness:glacier:begin
+    // sirno:witness:upstream:begin
     pub fn ensure_glacier_replaceable(
         &self, domain: &EntryAtom, settings: &EntryDirectoryCheckSettings,
     ) -> Result<(), EntryDirectoryError> {
@@ -979,7 +979,7 @@ impl EntryDirectory {
         self.ensure_glacier_artifacts_replaceable(domain)?;
         Ok(())
     }
-    // sirno:witness:glacier:end
+    // sirno:witness:upstream:end
 
     /// Generate Markdown link footers for this Sirno Lake entry directory.
     ///
@@ -1379,7 +1379,7 @@ struct LoadedEntryDirectory {
 /// Invariant: every glacier domain has its own registry,
 /// and the local registry excludes definitions inside glacier domains.
 #[derive(Debug)]
-// sirno:witness:glacier:begin
+// sirno:witness:upstream:begin
 struct EntryRegistryScopes {
     local: MetaRegistry,
     glaciers: BTreeMap<EntryAtom, MetaRegistry>,
@@ -1400,7 +1400,7 @@ impl EntryRegistryScopes {
             .map_or(&self.local, |(_, registry)| registry)
     }
 }
-// sirno:witness:glacier:end
+// sirno:witness:upstream:end
 
 impl LoadedEntryDirectory {
     fn load(
@@ -1762,7 +1762,7 @@ impl LoadedEntryDirectory {
     }
 }
 
-// sirno:witness:local-lakelet:begin
+// sirno:witness:lake-namespace:begin
 fn collect_entry_file_paths(
     root: &Path, directory: &Path, settings: &EntryDirectoryCheckSettings, severity: CheckSeverity,
     artifact_root: &mut Option<PathBuf>, diagnostics: &mut Vec<EntryFileDiagnostic>,
@@ -1829,7 +1829,7 @@ fn collect_entry_file_paths(
     }
     Ok(entries)
 }
-// sirno:witness:local-lakelet:end
+// sirno:witness:lake-namespace:end
 
 fn is_reserved_builtin_root(relative_path: &Path) -> bool {
     relative_path.components().next().is_some_and(|component| match component {

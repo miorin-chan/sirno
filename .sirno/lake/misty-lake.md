@@ -7,7 +7,6 @@ belongs:
   - lake
 prerequisite:
   - lake
-  - reservoir
   - mist
 refines:
   - lake

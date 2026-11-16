@@ -214,7 +214,7 @@ impl EntryAddress {
         self.as_str().strip_prefix(domain.as_str()).is_some_and(|suffix| suffix.starts_with('.'))
     }
 
-    // sirno:witness:lakelet:begin
+    // sirno:witness:lake-namespace:begin
     /// Convert this address into a lake-root-relative Markdown file path.
     pub fn to_lake_relative_path(&self) -> PathBuf {
         let mut path = PathBuf::new();
@@ -267,7 +267,7 @@ impl EntryAddress {
         }
         Ok(Self::from_segments(segments))
     }
-    // sirno:witness:lakelet:end
+    // sirno:witness:lake-namespace:end
     // sirno:witness:entry:end
 
     fn from_segments(segments: Vec<EntryAtom>) -> Self {

@@ -1,37 +1,49 @@
 ---
 name: Upstream
-desc: The subsystem for Git-backed upstream lakes and crystallization.
+desc: The subsystem for Git-backed upstream lakes, lockfile pins, and crystallized glaciers.
 category:
   - concept
 belongs:
-  - lake-composition
+  - lake
 prerequisite:
   - project-config
-  - upstream-file
   - lake-namespace
 ---
 
-Upstream is the subsystem for declaring Git-backed upstream lakes,
-locking them to exact Git commits,
-and crystallizing them into glaciers in the current lake.
+Upstream declares Git-backed Sirno projects, pins them to exact Git commits,
+and crystallizes their entries into glaciers in the current lake.
 
-The subsystem gives one handle to the operational dependency model:
-upstream declarations,
-the lake system formed by those declarations,
-and crystallization of glaciers.
+## Declarations and Cache
 
-Every upstream is included through crystallization.
-The resulting glacier uses the glacier domain as its entry-address prefix.
-`.sirno/upstream.toml` records the crystallized pin that makes crystallization own the domain.
-The glacier domain is an explicit local name in `Sirno.toml`.
-It has no default derived from the Git source.
-It shares its lake path with implicit local lakelets,
-so a project-owned local folder blocks the first crystallization into that domain.
+`Sirno.toml` declares each upstream under `[upstreams.<domain>]`:
+an explicit local domain atom, a Git source, one ref selector (`branch`, `tag`, or `rev`),
+an optional project root (`.` by default), an optional manifest path (`Sirno.toml` by default),
+and an optional upstream mist name.
+Local repository sources are read from committed Git objects, ignoring dirty worktree state.
 
-A lake sheaf remains the composition model for the resolved addressable view.
-Upstream is the operator-facing feature that produces that local view.
+Upstream fetches share bare Git mirrors under `~/.sirno`.
+Sirno passes `safe.bareRepository=all` to Git on mirror reads
+so operations succeed regardless of host `safe.bareRepository` defaults.
 
-## Command Surface
+## Lockfile Pins (`.sirno/upstream.toml`)
 
-`upstream-commands` owns upstream command spelling and behavior.
-This entry owns the subsystem contract and dependency model.
+`.sirno/upstream.toml` tracks crystallized upstream pins under `.sirno/` when pins exist.
+Each `[upstreams.<domain>]` table records the configured source, project root, manifest path,
+optional mist name, resolved lake path, and exact crystallized `commit` SHA.
+Branch and tag upstreams stay pinned to that commit until explicit `upstream update`.
+Sirno writes the lockfile atomically through a sibling temporary file.
+
+## Crystallization and Glaciers
+
+Crystallization reads the pinned upstream commit, applies the optional upstream mist filter
+(always retaining intrinsic and structural metadata definitions needed by selected entries),
+strips generated footers, and writes entries into `lake/<domain>/...` as `<domain>.<entry>`
+with artifacts under `.artifacts/<domain>.<entry>/...`.
+Upstream metadata field definitions and internal structural targets rebase through `<domain>.`.
+
+A domain becomes a *glacier* once `.sirno/upstream.toml` records its pin.
+Project-owned local lakelet files block initial crystallization into the same domain.
+Glacier entries parse with the metadata registry discovered inside their own domain,
+and ordinary entry and artifact mutation commands refuse to modify glacier content.
+`sirno upstream status` reports missing caches, missing glaciers, and glacier file drift.
+`upstream-commands` owns the CLI and MCP command spellings.

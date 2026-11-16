@@ -42,13 +42,13 @@ const UPSTREAM_FILE_HEADER: &str = "\
 /// Project-local generated upstream dependency state.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-// sirno:witness:upstream-file:begin
+// sirno:witness:upstream:begin
 pub struct UpstreamFile {
     /// Resolved upstream lake commits.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub upstreams: UpstreamLockMap,
 }
-// sirno:witness:upstream-file:end
+// sirno:witness:upstream:end
 
 /// Ordered upstream lock records keyed by glacier domain.
 pub type UpstreamLockMap = IndexMap<EntryAtom, UpstreamLock>;
@@ -65,7 +65,7 @@ impl UpstreamFile {
     }
 
     /// Load an upstream file from a specific path.
-    // sirno:witness:upstream-file:begin
+    // sirno:witness:upstream:begin
     pub fn from_file(path: impl AsRef<Path>) -> Result<Self, UpstreamFileError> {
         let path = path.as_ref();
         trace!("sirno upstream file load begin: path={}", path.display());
@@ -77,7 +77,7 @@ impl UpstreamFile {
         trace!("sirno upstream file load end");
         Ok(file)
     }
-    // sirno:witness:upstream-file:end
+    // sirno:witness:upstream:end
 
     /// Load an upstream file when it exists.
     pub fn from_file_if_exists(path: impl AsRef<Path>) -> Result<Option<Self>, UpstreamFileError> {
@@ -94,7 +94,7 @@ impl UpstreamFile {
     ///
     /// The file is first written to a sibling temporary path.
     /// A rename then publishes the complete TOML file as one filesystem replacement.
-    // sirno:witness:upstream-file:begin
+    // sirno:witness:upstream:begin
     pub fn write(&self, path: impl AsRef<Path>) -> Result<(), UpstreamFileError> {
         let path = path.as_ref();
         trace!("sirno upstream file write begin: path={}", path.display());
@@ -135,7 +135,7 @@ impl UpstreamFile {
         trace!("sirno upstream file write end");
         Ok(())
     }
-    // sirno:witness:upstream-file:end
+    // sirno:witness:upstream:end
 
     /// Remove an upstream file when it exists.
     pub fn remove_if_exists(path: impl AsRef<Path>) -> Result<bool, UpstreamFileError> {
@@ -152,7 +152,7 @@ impl UpstreamFile {
         self.upstreams.is_empty()
     }
 
-    // sirno:witness:upstream-file:begin
+    // sirno:witness:upstream:begin
     fn validate(&self) -> Result<(), UpstreamFileError> {
         for (domain, upstream) in &self.upstreams {
             upstream.validate(domain)?;
@@ -179,7 +179,7 @@ impl UpstreamFile {
         temporary_name.push(format!(".{}.{}.tmp", std::process::id(), nonce));
         parent.join(temporary_name)
     }
-    // sirno:witness:upstream-file:end
+    // sirno:witness:upstream:end
 }
 
 impl Default for UpstreamFile {
@@ -193,7 +193,7 @@ impl Default for UpstreamFile {
 /// Invariant: `commit` is a non-empty Git commit id.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-// sirno:witness:upstream-file:begin
+// sirno:witness:upstream:begin
 pub struct UpstreamLock {
     /// Git source copied from `Sirno.toml`.
     pub git: String,
@@ -265,7 +265,7 @@ impl UpstreamLock {
         Ok(())
     }
 }
-// sirno:witness:upstream-file:end
+// sirno:witness:upstream:end
 
 /// Error raised by upstream file operations.
 #[derive(Debug, Error)]
@@ -479,7 +479,7 @@ impl UpstreamGitCache {
     }
 }
 
-// sirno:witness:crystallization:begin
+// sirno:witness:upstream:begin
 /// Crystallize selected upstream lake domains into glaciers.
 pub(crate) fn crystallize_upstreams(
     input: CrystallizeUpstreams<'_>,
@@ -524,9 +524,9 @@ pub(crate) fn crystallize_upstreams(
         reports,
     ))
 }
-// sirno:witness:crystallization:end
+// sirno:witness:upstream:end
 
-// sirno:witness:lake-system:begin
+// sirno:witness:upstream:begin
 /// Return status for configured upstream lakes.
 pub fn upstream_status(
     config_path: &Path, config: &SirnoConfig, upstream_file: Option<&UpstreamFile>,
@@ -573,7 +573,7 @@ pub fn upstream_status(
         upstreams,
     })
 }
-// sirno:witness:lake-system:end
+// sirno:witness:upstream:end
 
 fn glacier_status(
     config_path: &Path, domain: &EntryAtom, upstream: &UpstreamSettings,
@@ -624,7 +624,7 @@ fn read_glacier(
     Ok(Some(LoadedUpstreamFiles { entries, artifacts }))
 }
 
-// sirno:witness:upstream-lake:begin
+// sirno:witness:upstream:begin
 fn select_upstreams<'a>(
     config: &'a SirnoConfig, domains: &[EntryAtom],
 ) -> Result<Vec<(&'a EntryAtom, &'a UpstreamSettings)>, UpstreamError> {
@@ -683,7 +683,7 @@ fn load_upstream(
     let lock = UpstreamLock::new(settings, upstream_config.lake.path.clone(), commit);
     Ok(LoadedUpstream { entries: loaded.entries, artifacts: loaded.artifacts, lock })
 }
-// sirno:witness:upstream-lake:end
+// sirno:witness:upstream:end
 
 struct LoadedUpstream {
     entries: Vec<Entry>,
@@ -696,7 +696,7 @@ struct LoadedUpstreamFiles {
     artifacts: Vec<EntryArtifact>,
 }
 
-// sirno:witness:lake-sheaf:begin
+// sirno:witness:upstream:begin
 fn load_upstream_files(
     mirror: &Path, commit: &str, lake_tree_path: &str, files: &[String], domain: &EntryAtom,
     config: &SirnoConfig, mist: Option<&MistSpec>,
@@ -765,7 +765,7 @@ fn load_upstream_files(
     });
     Ok(LoadedUpstreamFiles { entries, artifacts })
 }
-// sirno:witness:lake-sheaf:end
+// sirno:witness:upstream:end
 
 fn meta_definition_id(entry: &Entry) -> Option<EntryAddress> {
     (entry.metadata.meta.is_intrinsic_field() || entry.metadata.meta.is_structural_relation())
@@ -1005,7 +1005,7 @@ fn path_arg(path: &Path) -> &str {
     path.to_str().expect("Sirno paths passed to git are UTF-8")
 }
 
-// sirno:witness:upstream-lake:begin
+// sirno:witness:upstream:begin
 fn run_git<const N: usize>(args: [&str; N]) -> Result<(), UpstreamError> {
     run_git_output(args).map(|_| ())
 }
@@ -1027,7 +1027,7 @@ fn run_git_output<const N: usize>(args: [&str; N]) -> Result<Vec<u8>, UpstreamEr
         stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
     })
 }
-// sirno:witness:upstream-lake:end
+// sirno:witness:upstream:end
 
 fn stable_hash(bytes: &[u8]) -> u64 {
     let mut hash = 0xcbf29ce484222325u64;

@@ -29,7 +29,7 @@ The file-specific entries own schema, lifecycle, write path, and subsystem meani
 | File | Owner | Role |
 |---|---|---|
 | `.sirno/meta.toml` | `meta-registry` | Generated meta registry lockfile. |
-| `.sirno/upstream.toml` | `upstream-file` | Generated upstream dependency pins. |
+| `.sirno/upstream.toml` | `upstream` | Generated upstream dependency pins. |
 
 ## Merge Validity
 

@@ -7,7 +7,7 @@ belongs:
   - entry
 prerequisite:
   - entry
-  - reservoir
+  - lake
 ---
 
 An *entry artifact* is a lake-owned file attached to one *entry*.
