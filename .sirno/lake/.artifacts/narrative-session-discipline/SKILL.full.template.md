@@ -127,14 +127,8 @@ Use simple diagrams when they make the path easier for a human reader to inspect
 Point to entries that carry durable detail instead of copying their contents.
 Do not include private chat transcript unless the user explicitly asks.
 
-Use the serializer shipped beside this skill when its input contract fits.
-Pass the configured lake path explicitly:
-
-```sh
-python3 .agents/skills/sirno-narrative-session/scripts/serialize_narrative_entry.py \
-  --lake <configured-lake-path> \
-  --input session.json
-```
+Create the narrative entry with `sirno_entry_new`,
+passing the active project's required intrinsic fields and configured structural links.
 
 After changing lake metadata, run render maintenance and structural checks:
 
@@ -144,8 +138,6 @@ sirno_status mode=edit
 sirno_status mode=review
 ```
 
-If the serializer script is unavailable or its input contract does not fit the session,
-draft the entry manually from the same recorded route state and report that fallback.
 If the user wanted only an ephemeral explanation,
 do not create a lake entry.
 

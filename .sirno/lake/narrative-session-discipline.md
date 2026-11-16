@@ -9,9 +9,9 @@ prerequisite:
   - agent-skills
   - portable-agent-skill-language
   - semantic-locality
-  - interactive-narrative-session
+  - narrative
 refines:
-  - interactive-narrative-session
+  - narrative
 ---
 
 A narrative session builds an adaptive route through lake knowledge for one reader or task.
@@ -61,17 +61,16 @@ honor the reader's agency,
 and leave an aftertaste the reader can reuse.
 
 Materialize when the route should guide future onboarding or review.
-The artifact is a narrative entry built by the serializer contract; see `narrative-serializer`.
+Create the narrative entry with `sirno_entry_new`,
+using the active project's discovered intrinsic fields and configured structural relations.
 Apply semantic locality to the narrative entry:
 the route should be understandable in place,
 while linked entries carry the durable detail.
 Use prose paragraphs for continuity,
 bullets or numbered steps for route structure,
 and simple diagrams when they make the path easier for a human reader to inspect.
-After materializing, run `sirno_mist_render` and `sirno_status` in edit mode.
-Finish by naming the artifact, the entry address, and the main sequencing choice,
+After materializing, run `sirno_mist_render` and `sirno_status` in edit and review modes.
+Finish by naming the entry address and the main sequencing choice,
 and confirm the route preserves pull, a clean first bite, and an aftertaste.
-If the serializer script is unavailable or its input contract does not fit the session,
-draft the entry manually from the same recorded route state and report that fallback.
 If the user wanted only an ephemeral explanation,
 do not create a lake entry.
