@@ -1040,28 +1040,29 @@ fn run_top_level_init(
     request: TopLevelInitRequest, config_path: &Path, lake_path: Option<&Path>,
 ) -> Result<ExitCode, CommandError> {
     let mut initialized = false;
+    let mut exit_code = ExitCode::SUCCESS;
     if request.init_lake {
         run_lake_init(request.lake, config_path, lake_path)?;
         initialized = true;
     }
     if request.init_skills {
-        run_skill_wrappers_init(config_path, request.init_claude_skills)?;
+        exit_code = run_skill_wrappers_init(config_path, request.init_claude_skills)?;
         initialized = true;
     }
     if !initialized {
         anstream::println!("{}", format_muted_text("nothing initialized", OutputStyle::Styled));
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(exit_code)
 }
 // sirno:witness:project-setup-commands:end
 
 fn run_lake_init(
     lake: Option<PathBuf>, config_path: &Path, lake_path: Option<&Path>,
-) -> Result<ExitCode, CommandError> {
+) -> Result<(), CommandError> {
     let result = SurfaceContext::from_cli_paths(config_path, lake_path)
         .lake_init(LakeInitRequest { lake })?;
     println!("{}", result.message);
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
 impl EntryCommand {
@@ -1161,7 +1162,10 @@ impl TopLevelEntryCommand {
 impl LakeCommand {
     fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
         match self {
-            | LakeCommand::Init { lake } => run_lake_init(lake, config_path, lake_path),
+            | LakeCommand::Init { lake } => {
+                run_lake_init(lake, config_path, lake_path)?;
+                Ok(ExitCode::SUCCESS)
+            }
             | LakeCommand::Move(args) => args.run(config_path),
         }
     }
@@ -1855,11 +1859,12 @@ impl SkillCommand {
     }
 }
 
-fn run_skill_wrappers_init(config_path: &Path, claude_skills: bool) -> Result<(), CommandError> {
+fn run_skill_wrappers_init(
+    config_path: &Path, claude_skills: bool,
+) -> Result<ExitCode, CommandError> {
     let result = SurfaceContext::new(config_path.to_path_buf())
         .skill_wrappers_init_with_claude(claude_skills)?;
-    print_skill_wrapper_result(result);
-    Ok(())
+    Ok(print_skill_wrapper_result(result))
 }
 
 fn print_skill_wrapper_result(result: SkillWrapperResult) -> ExitCode {

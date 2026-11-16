@@ -389,11 +389,17 @@ mod tests {
         let error = defaults.init(&["bogus".to_owned()]).unwrap_err();
         assert!(matches!(error, CommandError::UnknownDefaultEntry(id) if id == "bogus"));
 
-        defaults.init(&["structural".to_owned(), "concept".to_owned()]).unwrap();
+        assert_eq!(
+            defaults.init(&["structural".to_owned(), "concept".to_owned()]).unwrap(),
+            ExitCode::SUCCESS
+        );
         assert!(lake.join("structural.md").exists());
         assert!(!lake.join("belongs.md").exists());
 
-        EntryDefaults::load(&config_path, Some(&lake)).unwrap().init(&[]).unwrap();
+        assert_eq!(
+            EntryDefaults::load(&config_path, Some(&lake)).unwrap().init(&[]).unwrap(),
+            ExitCode::SUCCESS
+        );
         let reloaded = EntryDefaults::load(&config_path, Some(&lake)).unwrap();
         assert!(reloaded.rows.iter().all(|row| row.status != EntryDefaultStatus::Missing));
     }
