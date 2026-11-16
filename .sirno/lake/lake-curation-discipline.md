@@ -114,8 +114,6 @@ Run `sirno_entry_witness` on entries whose evidence changed.
 Once the curation pass is otherwise complete,
 read the entries `sirno_tide_status` lists for the change
 and update any whose claims no longer hold.
-If an entry belongs to a glacier,
-change it in its upstream lake and refresh it with `sirno_upstream_update`.
 
 Stage narrowly.
 One logical change per commit.

@@ -29,7 +29,6 @@ The file-specific entries own schema, lifecycle, write path, and subsystem meani
 | File | Owner | Role |
 |---|---|---|
 | `.sirno/meta.toml` | `meta-registry` | Generated meta registry lockfile. |
-| `.sirno/upstream.toml` | `upstream` | Generated upstream dependency pins. |
 
 ## Merge Validity
 
@@ -39,7 +38,6 @@ Sirno should install merge drivers for the target files:
 
 ```gitattributes
 .sirno/meta.toml merge=sirno-meta
-.sirno/upstream.toml merge=sirno-upstream
 ```
 
 A Sirno merge driver must write complete valid TOML.

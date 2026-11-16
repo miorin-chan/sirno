@@ -50,7 +50,7 @@ Use structural metadata for links that improve review, navigation, or accountabi
 - Use a *witness* when repository material demonstrates the exact claim.
 
 The body should make a pointer helpful rather than mandatory.
-If a linked *entry*, upstream lake, repository *witness*, or generated footer is unavailable,
+If a linked *entry*, repository *witness*, or generated footer is unavailable,
 the *entry* should still say what it names and why it matters.
 Missing surroundings may reduce evidence or context,
 but they should not erase the local meaning.

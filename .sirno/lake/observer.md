@@ -110,9 +110,6 @@ The options are candidates, not a ranking.
 - How does Tide present evidence ripples?
   - A separate list of *entries* whose evidence changed.
   - Merged with entry ripples, marked by cause.
-- Do category rules apply to glacier *entries*?
-  - Yes, like every other check.
-  - As warnings only, because the upstream *lake* owns those *entries*.
 - Which rules may `meta.check` name beyond `witnessed` and `unwitnessed`?
   - None until a project rule needs one.
   - Structural rules, such as requiring a `belongs` target.

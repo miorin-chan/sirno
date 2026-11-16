@@ -86,8 +86,6 @@ then run `sirno_status` in edit and review modes.
 Run direct witness queries for changed evidence.
 Read the entries `sirno_tide_status` lists for the change
 and update any whose claims no longer hold.
-If an entry belongs to a glacier,
-change it in its upstream lake and refresh it with `sirno_upstream_update`.
 If checks are blocked, report the blocker and still validate entry parsing,
 metadata references, and witness output as far as the tools allow.
 If a required tool is unavailable, report the blocked operation

@@ -25,8 +25,7 @@ A version of Sirno design is therefore a Git commit that contains:
 
 - `Sirno.toml`;
 - `.sirno/lake`, including entry artifacts under `.artifacts`;
-- shared mist specs;
-- optional `.sirno/upstream.toml` dependency pins.
+- shared mist specs.
 
 To inspect or restore an old design state,
 use Git to read or check out the commit that contains it.

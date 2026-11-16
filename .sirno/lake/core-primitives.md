@@ -16,7 +16,6 @@ prerequisite:
   - structural-check
   - mist
   - generated-footer
-  - upstream
   - meta-registry
   - observer
   - entry-retirement
@@ -33,10 +32,10 @@ Every current subsystem becomes an instance or a composition of these six.
 |---|---|---|
 | Entry | The only stored unit of knowledge. | *Entries* and *entry artifacts*. |
 | Link | The only stored structure, authored from either *form*. | *Structural* fields, `category`, *witness* blocks. |
-| Baseline | A named state to compare against. | Anchor revisions, upstream pins, *misty lake* manifests. |
+| Baseline | A named state to compare against. | Anchor revisions, *misty lake* manifests. |
 | Selector | One query language over links and baselines. | *Query*, *mist* selection, Tide propagation, grounding. |
 | Rule | A selector bound to a boundary. | *Tide*, *structural checks*, *observers*. |
-| Projection | A selector bound to a layout and an owner. | *Mist*, *generated footers*, *crystallization*. |
+| Projection | A selector bound to a layout and an owner. | *Mist*, *generated footers*. |
 
 The axes are independent.
 A selector decides what is in scope,
@@ -97,8 +96,7 @@ A reversible projection also reads edits back, as *mist* intake does.
 Its manifest is a baseline, so edits in the output are ordinary changes.
 
 One built-in rule covers every projection: owned output must equal fresh output.
-That rule replaces separate freshness checks for footers, glaciers, and installed skills.
-*Crystallization* is a projection whose source is another *lake* at its upstream pin.
+That rule replaces separate freshness checks for footers and installed skills.
 
 ## What Collapses
 
@@ -109,7 +107,7 @@ That rule replaces separate freshness checks for footers, glaciers, and installe
 | *Observer*, `meta.check`, grounding in *entry retirement* | Declared or built-in rules. |
 | Edit and review check modes | Boundaries. |
 | Mist `[select]` and `[render.structural]` | Selectors in projection settings. |
-| Footer freshness, glacier ownership, skill staleness | The projection freshness rule. |
+| Footer freshness, skill staleness | The projection freshness rule. |
 
 ## Selector Language
 
@@ -169,7 +167,7 @@ The options are candidates, not a ranking.
 
 This *entry* is transitional.
 It amends `structural`, `witness`, `anchor`, `query`, `tide`, `structural-check`, `mist`,
-`generated-footer`, `upstream`, and `meta-registry`,
+`generated-footer`, and `meta-registry`,
 and it generalizes `observer` and the grounding in `entry-retirement`.
 It lists them as prerequisites,
 so a change to any of them puts this *entry* in the Tide report.

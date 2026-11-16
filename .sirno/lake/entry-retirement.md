@@ -140,9 +140,6 @@ Presentation and scope:
 - How is stale prose inside a standing *entry* caught?
   - Curation discipline only.
   - A warning when a retired *entry*'s name still appears in live prose.
-- How do glacier *entries* retire?
-  - Upstream owns retirement, and local checks only report.
-  - Local checks block like any other *entry*.
 
 ## Self-Application
 

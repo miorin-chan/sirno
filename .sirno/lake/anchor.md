@@ -44,11 +44,10 @@ An Anchor *lake* that does not parse is a command error,
 and a different `--since` revision is the repair.
 
 The Anchor *lake* is never written back to the repository.
-Upstream pins and *misty lake* manifests keep their own stored states,
-because Git cannot supply them.
+*Misty lake* manifests keep their own stored state,
+because Git cannot supply it.
 
 ## Related Design Entries
 
 - *Tide* defines how Anchor differences become review work.
 - *Versioning* defines the boundary between Git history and Sirno review.
-- *Upstream File* defines upstream dependency pins.

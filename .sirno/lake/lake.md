@@ -16,7 +16,7 @@ canonical, addressable design knowledge that repository material can actualize o
 The tracked reservoir directory stores authored lake content.
 Its default path is `.sirno/lake` next to `Sirno.toml`.
 It holds the tracked Markdown *entries* and lake-owned *entry artifacts*
-that Tide, query, upstream crystallization, and Git treat as canonical.
+that Tide, query, and Git treat as canonical.
 A *mist* selects entries from that reservoir and renders them into a *misty lake* workspace
 for local reading, generated navigation, and editing.
 Intake writes accepted mist ripples back into the reservoir before a commit accepts them.
@@ -37,8 +37,7 @@ Read these entries when changing the lake model:
 |---|---|---|
 | entry shape | `entry` | Markdown files, metadata, prose, and addressable design objects. |
 | projection | `misty-lake` | Selection, rendered workspaces, generated navigation, and intake. |
-| namespaces | `lake-namespace` | Domain prefixes, folder-backed lakelets, and domain ownership. |
-| upstreams | `upstream` | Git-backed upstream declarations, lockfile pins, and glaciers. |
+| namespaces | `lake-namespace` | Domain prefixes and folder-backed entry paths. |
 | status | `project-status` | Project health dashboard across lake checks and mist state. |
 | review | `structural-check` | Structural validation, footer freshness, and witness checks. |
 | history | `tide` | Anchor baselines and dependency review reports. |

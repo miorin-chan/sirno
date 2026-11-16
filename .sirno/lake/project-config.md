@@ -14,9 +14,7 @@ prerequisite:
 
 The file configures the reservoir path and the project-level policies
 that Sirno needs before it can read the lake.
-It may also configure repository witness lookup,
-Git-backed upstream lakes,
-and check flags.
+It may also configure repository witness lookup and check flags.
 
 The main tables are:
 
@@ -24,7 +22,6 @@ The main tables are:
 |---|---|
 | `[lake].path` | Names the reservoir path. |
 | `[lake].ignore` | Lists adjacent reservoir paths Sirno should skip. |
-| `[upstreams.DOMAIN]` | Declares one Git-backed upstream lake. |
 | `[repo].members` | Lists repository paths or globs scanned for witness blocks. |
 | `[[witness.delimiters]]` | Configures one witness delimiter syntax. |
 | `[check]` | Overrides project check flags. |
@@ -39,16 +36,6 @@ Path selection follows three rules:
 Sirno skips those paths and their descendants while reading, checking,
 querying, and rendering reservoir entries.
 Ignored paths are for adjacent tool state, not for entries.
-
-`[upstreams.DOMAIN]` declares a Git-backed upstream lake under an explicit local domain.
-`DOMAIN` is an entry atom and becomes the glacier entry-address prefix.
-Each upstream has `git = "SOURCE"` and exactly one of `branch`, `tag`, or `rev`.
-`SOURCE` is a remote Git URL or local Git repository source accepted by Git.
-`project` optionally names the upstream project root inside the Git tree;
-it defaults to `.`.
-`manifest` optionally names the upstream project config manifest relative to `project`;
-it defaults to `Sirno.toml`.
-`mist` optionally names the upstream mist to crystallize.
 
 `[repo].members` lists paths and globs relative to `Sirno.toml`.
 File members are scanned directly.

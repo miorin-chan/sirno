@@ -31,8 +31,6 @@ It includes artifact paths by default and excludes *repository witness* paths.
 Its grouped form is `sirno entry artifact`.
 When the destination path is omitted from `artifact add`,
 the source file name becomes the owner-relative artifact path.
-Artifact mutation commands follow the same ownership rule as entry writes:
-a glacier *entry* blocks changes to its artifact tree.
 
 Git stores artifact bytes as ordinary lake files.
 Tide compares each owner's artifact tree between Anchor and the waterline,
