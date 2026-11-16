@@ -3,7 +3,6 @@ desc: The command surface for summarizing the current Sirno project state.
 name: Project Status Commands
 category:
   - concept
-  - implemented
 belongs:
   - project-config
 prerequisite:

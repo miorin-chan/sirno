@@ -24,13 +24,10 @@ and being usable as a kind is itself a documented property.
 The `category` *entry* classifies the *entries* that may be used as category targets.
 A category target should therefore be categorized by `category`.
 This includes `category` itself
-and the initialized `concept`, `narrative`, `meta`, `proposal`, `deprecated`, `implemented`,
-and `uninhabited` *entries*.
+and the initialized `concept`, `narrative`, `meta`, and `proposal` *entries*.
 The marker is self-applied, which keeps the category vocabulary closed under its own rule.
 `sirno status --mode review` reports a category target that lacks this marker as an error.
 It also warns when category metadata needs the `category` *entry* and that entry is missing.
-
-The reserved `locked` field may later protect *entries* or regions that a project treats as controlled.
 
 Use `category` when the classified *entry* should be read as an instance of a named kind.
 An *entry* categorized by `meta` should define the project's principles, vocabulary, or documentation method.
@@ -38,9 +35,6 @@ An *entry* categorized by `category` may itself be used as a category target.
 An *entry* categorized by `concept` should define a compressed idea.
 An *entry* categorized by `narrative` should record or name a route through concepts.
 An *entry* categorized by `proposal` should describe draft design before acceptance.
-An *entry* categorized by `deprecated` should be read as historical or replacement-bound design.
-An *entry* categorized by `implemented` should be accepted and represented by repository material.
-An *entry* categorized by `uninhabited` should name design space with no current local instances.
 
 Because categories are *entries*,
 their meanings can be documented in the same *lake* they classify.

@@ -3,7 +3,6 @@ name: Tide Workitem
 desc: One entry the Tide report suggests reviewing after a change.
 category:
   - concept
-  - implemented
 belongs:
   - tide
 prerequisite:

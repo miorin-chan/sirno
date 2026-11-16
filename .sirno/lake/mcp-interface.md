@@ -53,6 +53,8 @@ MCP tool names are stable snake-case names prefixed with `sirno_`:
 - lake: `sirno_lake_init` and `sirno_lake_move`
 - mist: `sirno_mist_status`, `sirno_mist_intake`, `sirno_mist_render`,
   and `sirno_mist_render_delete`
+- upstream: `sirno_upstream_add`, `sirno_upstream_remove`, `sirno_upstream_crystallize`,
+  `sirno_upstream_update`, and `sirno_upstream_status`
 - tide: `sirno_tide_status`
 
 MCP tools accept typed JSON arguments.

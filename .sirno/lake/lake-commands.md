@@ -3,7 +3,6 @@ desc: The command surface for initializing and moving a Sirno Lake.
 name: Lake Commands
 category:
   - concept
-  - implemented
 belongs:
   - command-families
 prerequisite:

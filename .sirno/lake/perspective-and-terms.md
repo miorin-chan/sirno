@@ -27,12 +27,10 @@ Use `this lake` for the self-hosted Sirno Lake that describes Sirno.
 Its tracked reservoir lives at `.sirno/lake`.
 Its default misty workspace renders to `sirno-lake/`.
 
-Sirno-specific terms are capitalized when they appear as part of a Sirno proper name,
-such as Sirno Lake.
-When lake and anchor appear together,
-keep both lowercase.
-Otherwise, lowercase and italicize them when they carry Sirno-specific meaning:
-*lake*, *entry*, *witness*, *anchor*, *ripple*, *transform*, and *repository*.
+Sirno-specific terms are capitalized when they appear as part of a proper name,
+such as Sirno Lake or Anchor.
+Lowercase and italicize common Sirno terms when they carry model-specific meaning:
+*lake*, *entry*, *witness*, *ripple*, *transform*, and *repository*.
 Generic words stay plain when they are not carrying Sirno structure:
 project, documentation, reader, history, change, review, and work.
 

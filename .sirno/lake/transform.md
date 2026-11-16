@@ -31,8 +31,8 @@ Internalization lets those materials teach the *lake* what durable design knowle
 
 Current vocabulary:
 
-- `actualize`, also named `lake-to-repo`, moves from *lake* design to *repository* material.
-- `internalize`, also named `repo-to-lake`, moves from *repository* material to durable *lake* design.
+- `actualize` moves from *lake* design to *repository* material.
+- `internalize` moves from *repository* material to durable *lake* design.
 
 This vocabulary names the current directions, not the limit of the concept.
 A future *transform* should define its own entry, direction, source form, target form, and evidence habits.
@@ -42,7 +42,6 @@ A reviewer who touches one direction should visit the other direction through th
 The round trip matters because repo material may reveal that the *lake* needs sharper names,
 and a sharper *lake* should make later repo material easier to regenerate.
 
-This vocabulary also helps skills stay focused.
-An actualization skill should inspect *entries* before editing repository material.
-An internalization skill should turn repository material into durable *entries*,
-metadata, artifacts, or witness expectations.
+This vocabulary also guides repository editing.
+The editor inspects *entries* before changing repository material
+and turns durable repository findings back into *entries*, metadata, artifacts, or witnesses.

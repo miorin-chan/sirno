@@ -3,7 +3,6 @@ desc: Automated checks for this repository's implementation and accepted design.
 name: Repository Verification
 category:
   - concept
-  - implemented
 belongs:
   - lake-review
 prerequisite:

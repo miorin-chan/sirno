@@ -3,7 +3,6 @@ desc: Git history as the only version store for Sirno Lake changes.
 name: Versioning
 category:
   - concept
-  - implemented
 belongs:
   - lake-review
   - anchor
@@ -19,7 +18,7 @@ Committing a *lake* change is the act that accepts it.
 The reservoir is the canonical working form.
 Git tracks `.sirno/lake`, Sirno control files, and shared mist specs.
 Git does not track misty-lake workspace files.
-Sirno guards commits by rejecting staged misty-lake paths
+`sirno status` flags staged misty-lake paths as a review blocker
 and points the user toward explicit mist intake.
 
 A version of Sirno design is therefore a Git commit that contains:

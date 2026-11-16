@@ -2,7 +2,6 @@
 desc: The Git revision that Tide compares the lake against, resolved when a report runs.
 name: Anchor
 category:
-  - implemented
   - concept
 belongs:
   - lake-review

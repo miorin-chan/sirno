@@ -3,7 +3,6 @@ desc: A lake-owned file attached to one entry and tracked with the lake.
 name: Entry Artifact
 category:
   - concept
-  - implemented
 belongs:
   - entry
 prerequisite:

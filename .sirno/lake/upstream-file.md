@@ -3,7 +3,6 @@ name: Upstream File
 desc: The tracked TOML file that records generated upstream dependency pins.
 category:
   - concept
-  - implemented
 belongs:
   - control-files
   - upstream-lake

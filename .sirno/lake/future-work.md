@@ -23,8 +23,6 @@ A future-work item should stay small:
 
 Reserved areas are:
 
-- `locked` should define how *entries*, metadata fields, or generated regions resist accidental edits.
-  It needs a clear ownership model before it becomes part of the schema.
 - Lake dependency management should refine *entry domain* resolution,
   symlink materialization,
   and upstream version selection without making entry names carry all dependency policy.

@@ -3,7 +3,6 @@ desc: The canonical tracked lake store kept under .sirno/lake.
 name: Reservoir
 category:
   - concept
-  - implemented
 belongs:
   - lake
 prerequisite:

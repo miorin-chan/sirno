@@ -3,7 +3,6 @@ desc: The command surface for mist projection status, intake, render, and genera
 name: Mist Commands
 category:
   - concept
-  - implemented
 belongs:
   - mist
 prerequisite:

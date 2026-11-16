@@ -3,7 +3,6 @@ name: Project Setup Commands
 desc: The command surface for initializing a Sirno-managed repository.
 category:
   - concept
-  - implemented
 belongs:
   - project-config
 prerequisite:

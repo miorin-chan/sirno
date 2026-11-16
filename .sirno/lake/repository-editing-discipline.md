@@ -37,7 +37,8 @@ Start every repository edit in the configured lake.
 Read repository instructions, `Sirno.toml`, and the entries that govern the requested work.
 If `Sirno.toml` is missing, report that the repository is not currently Sirno-managed,
 then prompt the user to start with `sirno init`.
-Call `sirno_status` early to surface the lake path, blockers, and the Tide report summary.
+Call `sirno_status` early to surface the lake path and blockers,
+and call `sirno_tide_status` to inspect pending review neighbors.
 Use `sirno_entry_query` for discovery,
 follow the active project's configured structural relations,
 and inspect existing evidence with `sirno_entry_witness` before editing repository material.

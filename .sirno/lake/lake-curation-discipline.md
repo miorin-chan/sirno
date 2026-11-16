@@ -30,7 +30,8 @@ but it does not add repository features.
 
 Orient to the project first.
 Read repository instructions and `Sirno.toml`.
-Call `sirno_status` to surface the lake path, blockers, and the Tide report summary.
+Call `sirno_status` to surface the lake path and blockers,
+and call `sirno_tide_status` to inspect pending review neighbors.
 Run `sirno_entry_query` to enumerate the lake.
 Read the narrative routes first:
 introduction, methodology, the README entry,

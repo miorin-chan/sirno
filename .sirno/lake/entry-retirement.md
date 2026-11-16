@@ -11,7 +11,6 @@ prerequisite:
   - observer
   - entry-lifecycle
   - witness
-  - deprecated
   - proposal
 ---
 
@@ -148,7 +147,7 @@ Presentation and scope:
 ## Self-Application
 
 This *entry* is transitional.
-It amends `entry-lifecycle`, `deprecated`, and `proposal`,
+It amends `entry-lifecycle` and `proposal`,
 and it builds on `observer` for its report channels.
 It lists them as prerequisites,
 so a change to any of them puts this *entry* in the Tide report today.

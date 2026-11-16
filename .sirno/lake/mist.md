@@ -3,7 +3,6 @@ name: Mist
 desc: A query-backed projector that selects lake entries and renders a misty lake.
 category:
   - concept
-  - implemented
 belongs:
   - misty-lake
 prerequisite:

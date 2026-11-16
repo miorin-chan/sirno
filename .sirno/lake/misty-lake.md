@@ -3,7 +3,6 @@ desc: A reservoir view rendered through a mist.
 name: Misty Lake
 category:
   - concept
-  - implemented
 belongs:
   - lake
 prerequisite:

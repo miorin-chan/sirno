@@ -3,7 +3,6 @@ name: Tide
 desc: The read-only review report that lists entries near each change since Anchor.
 category:
   - concept
-  - implemented
 belongs:
   - lake-review
   - anchor

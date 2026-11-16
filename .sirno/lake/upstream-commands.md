@@ -3,7 +3,6 @@ desc: The command surface for declaring, crystallizing, updating, and inspecting
 name: Upstream Commands
 category:
   - concept
-  - implemented
 belongs:
   - upstream
 prerequisite:

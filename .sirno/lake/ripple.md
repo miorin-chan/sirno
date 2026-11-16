@@ -3,7 +3,6 @@ desc: The named delta between two lake states.
 name: Ripple
 category:
   - concept
-  - implemented
 belongs:
   - tide
 prerequisite:
