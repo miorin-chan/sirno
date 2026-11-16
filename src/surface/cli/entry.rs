@@ -17,7 +17,7 @@ const CATEGORY_FIELD: &str = "category";
 const BELONGS_FIELD: &str = "belongs";
 const PREREQUISITE_FIELD: &str = "prerequisite";
 
-// sirno:witness:utility-commands:begin
+// sirno:witness:cli-interface:begin
 const DEFAULT_ENTRIES: [DefaultEntrySpec; 10] = [
     DefaultEntrySpec {
         id: NAME_FIELD,
@@ -110,7 +110,7 @@ const DEFAULT_ENTRIES: [DefaultEntrySpec; 10] = [
         body: "`prerequisite` records knowledge an entry expects the reader to understand first.\n",
     },
 ];
-// sirno:witness:utility-commands:end
+// sirno:witness:cli-interface:end
 
 /// Common entry defaults resolved against the active lake.
 ///

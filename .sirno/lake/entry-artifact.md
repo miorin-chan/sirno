@@ -29,6 +29,8 @@ and moves with that *entry* when the path is renamed.
 It includes artifact paths by default and excludes *repository witness* paths.
 `sirno artifact` manages owner-relative artifact paths as a top-level entry operation.
 Its grouped form is `sirno entry artifact`.
+When the destination path is omitted from `artifact add`,
+the source file name becomes the owner-relative artifact path.
 Artifact mutation commands follow the same ownership rule as entry writes:
 a glacier *entry* blocks changes to its artifact tree.
 

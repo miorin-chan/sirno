@@ -320,21 +320,21 @@ impl SirnoMcpServer {
 
     /// Create a Sirno config and ordinary seed entries.
     #[tool(name = "sirno_lake_init")]
-    // sirno:witness:lake-commands:begin
+    // sirno:witness:lake:begin
     fn lake_init(&self, Parameters(request): Parameters<LakeInitRequest>) -> McpToolResult {
         result(self.context.lake_init(request))
     }
-    // sirno:witness:lake-commands:end
+    // sirno:witness:lake:end
 
     /// Move the configured Sirno Lake.
     #[tool(name = "sirno_lake_move")]
-    // sirno:witness:lake-commands:begin
+    // sirno:witness:lake:begin
     fn lake_move(&self, Parameters(params): Parameters<LakeMoveParams>) -> McpToolResult {
         result(self.context.lake_move(params.lake))
     }
-    // sirno:witness:lake-commands:end
+    // sirno:witness:lake:end
 
-    // sirno:witness:mist-commands:begin
+    // sirno:witness:mist:begin
     /// Render Markdown links for one misty lake projection.
     #[tool(name = "sirno_mist_render")]
     fn mist_render(&self, Parameters(params): Parameters<MistRenderParams>) -> McpToolResult {
@@ -358,17 +358,17 @@ impl SirnoMcpServer {
     fn mist_render_delete(&self, Parameters(params): Parameters<MistNameParams>) -> McpToolResult {
         result(self.context.mist_render_delete(params.mist))
     }
-    // sirno:witness:mist-commands:end
+    // sirno:witness:mist:end
 
-    // sirno:witness:project-status-commands:begin
+    // sirno:witness:project-status:begin
     /// Show the current Sirno project status.
     #[tool(name = "sirno_status")]
     fn status(&self, Parameters(request): Parameters<StatusRequest>) -> McpToolResult {
         result(self.context.status(request))
     }
-    // sirno:witness:project-status-commands:end
+    // sirno:witness:project-status:end
 
-    // sirno:witness:upstream-commands:begin
+    // sirno:witness:upstream:begin
     /// Add or replace one Git-backed upstream and crystallize it.
     #[tool(name = "sirno_upstream_add")]
     fn upstream_add(&self, Parameters(params): Parameters<UpstreamAddParams>) -> McpToolResult {
@@ -404,15 +404,15 @@ impl SirnoMcpServer {
     fn upstream_status(&self) -> McpToolResult {
         result(self.context.upstream_status())
     }
-    // sirno:witness:upstream-commands:end
+    // sirno:witness:upstream:end
 
-    // sirno:witness:tide-commands:begin
+    // sirno:witness:tide:begin
     /// Report entries worth reviewing for lake ripples since the Anchor revision.
     #[tool(name = "sirno_tide_status")]
     fn tide_status(&self, Parameters(params): Parameters<TideStatusParams>) -> McpToolResult {
         result(self.context.tide_status(params.show, params.since.as_deref()))
     }
-    // sirno:witness:tide-commands:end
+    // sirno:witness:tide:end
 }
 
 type McpToolResult = Result<CallToolResult, String>;
@@ -640,7 +640,7 @@ struct LakeMoveParams {
     lake: PathBuf,
 }
 
-// sirno:witness:mist-commands:begin
+// sirno:witness:mist:begin
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 struct MistNameParams {
     /// Mist name. Omit for the default mist.
@@ -654,9 +654,9 @@ struct MistRenderParams {
     #[serde(default)]
     dry: bool,
 }
-// sirno:witness:mist-commands:end
+// sirno:witness:mist:end
 
-// sirno:witness:upstream-commands:begin
+// sirno:witness:upstream:begin
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 struct UpstreamAddParams {
     /// Glacier domain used as the crystallized entry-address prefix.
@@ -715,7 +715,7 @@ struct UpstreamDomainsParams {
     domains: Vec<EntryAtom>,
 }
 
-// sirno:witness:upstream-commands:end
+// sirno:witness:upstream:end
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 struct TideStatusParams {

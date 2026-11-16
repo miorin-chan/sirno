@@ -54,14 +54,17 @@ turns review into bookkeeping instead of reading.
 Checks enforce structure;
 people and agents decide which neighbors still hold.
 
+`sirno tide status` (and MCP `sirno_tide_status`) prints the resolved Anchor commit first,
+groups review entries by `--by entry` (default) or `--by wave`,
+accepts `--show review | full` and `--since REV`,
+and exits zero whenever the report is derived.
+
 ## Related Design Entries
 
-Tide is the subsystem boundary.
-These related entries are the review route through the local mechanics:
+Tide is the subsystem boundary:
 
 - *Ripple* defines entry-level lake deltas.
 - *Structural Link Policy* defines which edges produce workitems.
-- *Tide Commands* defines CLI and MCP command spelling and behavior.
 
 The *repository witnesses* for this entry should show command dispatch
 and workitem derivation from structural relation policy.

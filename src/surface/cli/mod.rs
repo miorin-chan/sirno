@@ -64,7 +64,7 @@ pub struct Cli {
 /// Supported Sirno commands.
 #[derive(Debug, Subcommand)]
 enum Command {
-    // sirno:witness:project-setup-commands:begin
+    // sirno:witness:project-config:begin
     /// Create a Sirno config, lake, and skill wrappers.
     Init {
         /// Run non-interactively with the selected init parts.
@@ -83,7 +83,7 @@ enum Command {
         #[arg(long = "claude-skills", conflicts_with = "no_skills")]
         claude_skills: bool,
     },
-    // sirno:witness:project-setup-commands:end
+    // sirno:witness:project-config:end
     /// Move an entry or the lake path.
     #[command(visible_alias = "mv")]
     Move {
@@ -116,19 +116,19 @@ enum Command {
         command: UpstreamCommand,
     },
     /// Report entries to review after lake edits.
-    // sirno:witness:tide-commands:begin
+    // sirno:witness:tide:begin
     Tide {
         /// Tide command.
         #[command(subcommand)]
         command: TideCommand,
     },
-    // sirno:witness:tide-commands:end
+    // sirno:witness:tide:end
     // sirno:witness:cli-interface:begin
-    // sirno:witness:project-status-commands:begin
+    // sirno:witness:project-status:begin
     /// Show the current Sirno project status.
     #[command(visible_alias = "st")]
     Status(StatusArgs),
-    // sirno:witness:project-status-commands:end
+    // sirno:witness:project-status:end
     /// Run an entry operation at the top level.
     #[command(flatten)]
     TopLevelEntry(TopLevelEntryCommand),
@@ -145,7 +145,7 @@ enum Command {
 }
 
 /// Arguments for the go-to project status command.
-// sirno:witness:project-status-commands:begin
+// sirno:witness:project-status:begin
 #[derive(Debug, Args)]
 struct StatusArgs {
     /// Select summary, normal, or full status detail.
@@ -158,7 +158,7 @@ struct StatusArgs {
     #[arg(short = 'o', long, value_enum)]
     format: Option<StatusOutputFormat>,
 }
-// sirno:witness:project-status-commands:end
+// sirno:witness:project-status:end
 
 /// Supported Sirno Lake entry commands.
 #[derive(Debug, Subcommand)]
@@ -170,16 +170,16 @@ enum EntryCommand {
     #[command(visible_aliases = ["mv", "move"])]
     Rename(EntryRenameArgs),
     /// Show filesystem paths related to one entry.
-    // sirno:witness:entry-commands:begin
+    // sirno:witness:entry:begin
     Path(EntryPathsArgs),
-    // sirno:witness:entry-commands:end
+    // sirno:witness:entry:end
 }
 
 /// Supported top-level Sirno Lake entry commands.
 #[derive(Debug, Subcommand)]
 enum TopLevelEntryCommand {
     /// Create one Markdown entry.
-    // sirno:witness:entry-commands:begin
+    // sirno:witness:entry:begin
     New {
         /// Entry address.
         #[arg(value_name = "ENTRY_ADDRESS")]
@@ -194,9 +194,9 @@ enum TopLevelEntryCommand {
         #[arg(short = 'b', long)]
         body: Option<String>,
     },
-    // sirno:witness:entry-commands:end
+    // sirno:witness:entry:end
     /// Query Sirno Lake Markdown entries.
-    // sirno:witness:entry-commands:begin
+    // sirno:witness:entry:begin
     #[command(visible_alias = "q")]
     Query {
         /// Vague text terms matched against entries and structural link target intrinsic values.
@@ -223,9 +223,9 @@ enum TopLevelEntryCommand {
         #[arg(short = 'o', long, value_enum)]
         format: Option<QueryOutputFormat>,
     },
-    // sirno:witness:entry-commands:end
+    // sirno:witness:entry:end
     /// Run ripgrep in the configured Sirno Lake.
-    // sirno:witness:entry-commands:begin
+    // sirno:witness:entry:begin
     Rg {
         /// Include Sirno-owned generated-footer regions in the search.
         #[arg(long = "with-generated-footer")]
@@ -234,17 +234,17 @@ enum TopLevelEntryCommand {
         #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<OsString>,
     },
-    // sirno:witness:entry-commands:end
+    // sirno:witness:entry:end
     /// Manage entry-owned artifact files.
-    // sirno:witness:entry-commands:begin
+    // sirno:witness:entry:begin
     Artifact {
         /// Artifact command.
         #[command(subcommand)]
         command: ArtifactCommand,
     },
-    // sirno:witness:entry-commands:end
+    // sirno:witness:entry:end
     /// Show repository witness blocks for one entry address.
-    // sirno:witness:entry-commands:begin
+    // sirno:witness:entry:begin
     #[command(visible_aliases = ["w", "wit"])]
     Witness {
         /// Entry address used as the witness query key.
@@ -254,14 +254,14 @@ enum TopLevelEntryCommand {
         #[arg(short = 'f', long)]
         full: bool,
     },
-    // sirno:witness:entry-commands:end
+    // sirno:witness:entry:end
 }
 
 /// Supported Sirno Lake commands.
 #[derive(Debug, Subcommand)]
 enum LakeCommand {
     /// Create a Sirno config and ordinary seed entries.
-    // sirno:witness:lake-commands:begin
+    // sirno:witness:lake:begin
     Init {
         /// Lake path written to Sirno.toml.
         lake: Option<PathBuf>,
@@ -269,10 +269,10 @@ enum LakeCommand {
     /// Move the configured lake path.
     #[command(visible_alias = "mv")]
     Move(LakeMoveArgs),
-    // sirno:witness:lake-commands:end
+    // sirno:witness:lake:end
 }
 
-// sirno:witness:mist-commands:begin
+// sirno:witness:mist:begin
 /// Supported Sirno mist commands.
 #[derive(Debug, Subcommand)]
 enum MistCommand {
@@ -316,7 +316,7 @@ struct MistRenderArgs {
     #[command(subcommand)]
     command: Option<RenderCommand>,
 }
-// sirno:witness:mist-commands:end
+// sirno:witness:mist:end
 
 /// Supported top-level move wrappers.
 // sirno:witness:cli-interface:begin
@@ -349,7 +349,7 @@ struct LakeMoveArgs {
 // sirno:witness:cli-interface:end
 
 /// Arguments for entry address lookup.
-// sirno:witness:entry-commands:begin
+// sirno:witness:entry:begin
 #[derive(Clone, Debug, Args)]
 struct EntryPathsArgs {
     /// Entry address whose paths should be shown.
@@ -368,10 +368,10 @@ struct EntryPathsArgs {
     #[arg(short = 'o', long, value_enum)]
     format: Option<PathOutputFormat>,
 }
-// sirno:witness:entry-commands:end
+// sirno:witness:entry:end
 
 /// CLI path lookup output renderer.
-// sirno:witness:entry-commands:begin
+// sirno:witness:entry:begin
 #[derive(Clone, Copy, Debug, Default, ValueEnum)]
 enum PathOutputFormat {
     /// Print a JSON array of path records.
@@ -382,7 +382,7 @@ enum PathOutputFormat {
     /// Print only paths, one per line.
     Paths,
 }
-// sirno:witness:entry-commands:end
+// sirno:witness:entry:end
 
 /// Intrinsic metadata parsed from `FIELD=VALUE`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -453,7 +453,7 @@ enum StructuralPredicateParseError {
 }
 
 /// Supported entry artifact commands.
-// sirno:witness:entry-commands:begin
+// sirno:witness:entry:begin
 #[derive(Debug, Subcommand)]
 enum ArtifactCommand {
     /// List artifacts owned by one entry.
@@ -493,7 +493,7 @@ enum ArtifactCommand {
         artifact_path: PathBuf,
     },
 }
-// sirno:witness:entry-commands:end
+// sirno:witness:entry:end
 
 /// CLI representation of check boundaries.
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -513,7 +513,7 @@ impl From<CheckModeArg> for CheckMode {
     }
 }
 
-// sirno:witness:upstream-commands:begin
+// sirno:witness:upstream:begin
 /// Supported upstream lake commands.
 #[derive(Debug, Subcommand)]
 enum UpstreamCommand {
@@ -582,7 +582,7 @@ struct UpstreamAddArgs {
     #[arg(long)]
     mist: Option<String>,
 }
-// sirno:witness:upstream-commands:end
+// sirno:witness:upstream:end
 
 /// CLI upstream output renderer.
 #[derive(Clone, Copy, Debug, Default, ValueEnum)]
@@ -626,14 +626,14 @@ enum TideStatusGrouping {
     Entry,
 }
 
-// sirno:witness:mist-commands:begin
+// sirno:witness:mist:begin
 /// Supported rendered-footer commands.
 #[derive(Debug, Subcommand)]
 enum RenderCommand {
     /// Delete generated Markdown link footers.
     Delete,
 }
-// sirno:witness:mist-commands:end
+// sirno:witness:mist:end
 
 /// CLI shell target for completion generation.
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -666,43 +666,43 @@ impl From<CompletionShell> for Shell {
 /// Supported utility commands.
 #[derive(Debug, Subcommand)]
 enum UtilCommand {
-    // sirno:witness:utility-commands:begin
+    // sirno:witness:cli-interface:begin
     /// Maintain Sirno.toml comments.
     Config {
         /// Config utility command.
         #[command(subcommand)]
         command: ConfigUtilityCommand,
     },
-    // sirno:witness:utility-commands:end
-    // sirno:witness:utility-commands:begin
+    // sirno:witness:cli-interface:end
+    // sirno:witness:cli-interface:begin
     /// Maintain common entry defaults.
     Entry {
         /// Entry utility command.
         #[command(subcommand)]
         command: EntryUtilityCommand,
     },
-    // sirno:witness:utility-commands:end
+    // sirno:witness:cli-interface:end
     /// Generate a shell completion script.
     Completion {
         /// Shell whose completion script should be generated.
         #[arg(value_enum)]
         shell: CompletionShell,
     },
-    // sirno:witness:utility-commands:begin
+    // sirno:witness:cli-interface:begin
     /// Manage packaged Sirno skill wrappers.
     Skills {
         /// Skill wrapper command.
         #[command(subcommand)]
         command: SkillCommand,
     },
-    // sirno:witness:utility-commands:end
-    // sirno:witness:utility-commands:begin
+    // sirno:witness:cli-interface:end
+    // sirno:witness:cli-interface:begin
     /// Run the Sirno MCP server over stdio.
     Mcp,
-    // sirno:witness:utility-commands:end
+    // sirno:witness:cli-interface:end
 }
 
-// sirno:witness:utility-commands:begin
+// sirno:witness:cli-interface:begin
 /// Supported config utility commands.
 #[derive(Debug, Subcommand)]
 enum ConfigUtilityCommand {
@@ -711,10 +711,10 @@ enum ConfigUtilityCommand {
     /// Rewrite Sirno.toml with canonical comments when comments are missing.
     Fix,
 }
-// sirno:witness:utility-commands:end
+// sirno:witness:cli-interface:end
 
 /// Supported entry-default utility commands.
-// sirno:witness:utility-commands:begin
+// sirno:witness:cli-interface:begin
 #[derive(Debug, Subcommand)]
 enum EntryUtilityCommand {
     /// List common default entries and whether the lake has them.
@@ -726,10 +726,10 @@ enum EntryUtilityCommand {
         ids: Vec<String>,
     },
 }
-// sirno:witness:utility-commands:end
+// sirno:witness:cli-interface:end
 
 /// Supported skill wrapper utility commands.
-// sirno:witness:utility-commands:begin
+// sirno:witness:cli-interface:begin
 #[derive(Debug, Subcommand)]
 enum SkillCommand {
     /// Install bundled wrappers into `.agents/skills/sirno-*`.
@@ -739,7 +739,7 @@ enum SkillCommand {
     /// List bundled wrappers and package targets.
     List(SkillCommandArgs),
 }
-// sirno:witness:utility-commands:end
+// sirno:witness:cli-interface:end
 
 /// Options shared by skill wrapper utility commands.
 #[derive(Debug, Args)]
@@ -779,7 +779,7 @@ impl Cli {
         let lake_path = self.lake_path;
         let quiet = self.quiet;
         match self.command {
-            // sirno:witness:project-setup-commands:begin
+            // sirno:witness:project-config:begin
             | Command::Init { all, lake, no_lake, no_skills, claude_skills } => {
                 let request = TopLevelInitRequest {
                     lake,
@@ -793,18 +793,18 @@ impl Cli {
                     run_interactive_top_level_init(request, &config_path, lake_path.as_deref())
                 }
             }
-            // sirno:witness:project-setup-commands:end
+            // sirno:witness:project-config:end
             | Command::Move { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Entry { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Lake { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Mist { command } => command.run(&config_path, lake_path.as_deref()),
             | Command::Upstream { command } => command.run(&config_path, lake_path.as_deref()),
-            // sirno:witness:tide-commands:begin
+            // sirno:witness:tide:begin
             | Command::Tide { command } => command.run(&config_path, lake_path.as_deref()),
-            // sirno:witness:tide-commands:end
-            // sirno:witness:project-status-commands:begin
+            // sirno:witness:tide:end
+            // sirno:witness:project-status:begin
             | Command::Status(args) => args.run(&config_path, lake_path.as_deref(), quiet),
-            // sirno:witness:project-status-commands:end
+            // sirno:witness:project-status:end
             | Command::TopLevelEntry(command) => command.run(&config_path, lake_path.as_deref()),
             | Command::TopLevelMist(command) => command.run(&config_path, lake_path.as_deref()),
             | Command::Util { command } => command.run(&config_path, lake_path.as_deref()),
@@ -821,7 +821,7 @@ impl MoveCommand {
     }
 }
 
-// sirno:witness:project-setup-commands:begin
+// sirno:witness:project-config:begin
 #[derive(Debug)]
 struct TopLevelInitRequest {
     lake: Option<PathBuf>,
@@ -829,7 +829,7 @@ struct TopLevelInitRequest {
     init_skills: bool,
     init_claude_skills: bool,
 }
-// sirno:witness:project-setup-commands:end
+// sirno:witness:project-config:end
 
 #[derive(Clone, Copy, Debug)]
 enum PromptDefault {
@@ -873,7 +873,7 @@ fn run_interactive_top_level_init(
     )
 }
 
-// sirno:witness:project-setup-commands:begin
+// sirno:witness:project-config:begin
 fn run_prompted_top_level_init_with_style<R: BufRead, W: Write>(
     mut request: TopLevelInitRequest, config_path: &Path, lake_path: Option<&Path>, input: &mut R,
     output: &mut W, style: OutputStyle,
@@ -927,7 +927,7 @@ fn run_prompted_top_level_init_with_style<R: BufRead, W: Write>(
 
     run_top_level_init(request, config_path, lake_path)
 }
-// sirno:witness:project-setup-commands:end
+// sirno:witness:project-config:end
 
 fn prompt_yes_no<R: BufRead, W: Write>(
     input: &mut R, output: &mut W, question: &str, default: PromptDefault, style: OutputStyle,
@@ -1020,7 +1020,7 @@ fn planned_lake_path(
         .unwrap_or_else(|| default_lake_path(config_path))
 }
 
-// sirno:witness:project-setup-commands:begin
+// sirno:witness:project-config:begin
 fn run_top_level_init(
     request: TopLevelInitRequest, config_path: &Path, lake_path: Option<&Path>,
 ) -> Result<ExitCode, CommandError> {
@@ -1039,7 +1039,7 @@ fn run_top_level_init(
     }
     Ok(exit_code)
 }
-// sirno:witness:project-setup-commands:end
+// sirno:witness:project-config:end
 
 fn run_lake_init(
     lake: Option<PathBuf>, config_path: &Path, lake_path: Option<&Path>,
@@ -1156,7 +1156,7 @@ impl LakeCommand {
     }
 }
 
-// sirno:witness:mist-commands:begin
+// sirno:witness:mist:begin
 impl MistCommand {
     fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
         match self {
@@ -1166,19 +1166,19 @@ impl MistCommand {
         }
     }
 }
-// sirno:witness:mist-commands:end
+// sirno:witness:mist:end
 
 impl LakeMoveArgs {
-    // sirno:witness:lake-commands:begin
+    // sirno:witness:lake:begin
     fn run(self, config_path: &Path) -> Result<ExitCode, CommandError> {
         let result = SurfaceContext::new(config_path.to_path_buf()).lake_move(self.lake)?;
         println!("{}", result.message);
         Ok(ExitCode::SUCCESS)
     }
-    // sirno:witness:lake-commands:end
+    // sirno:witness:lake:end
 }
 
-// sirno:witness:mist-commands:begin
+// sirno:witness:mist:begin
 impl TopLevelMistCommand {
     fn run(self, config_path: &Path, lake_path: Option<&Path>) -> Result<ExitCode, CommandError> {
         match self {
@@ -1231,10 +1231,10 @@ impl MistRenderArgs {
         if result.ok { Ok(ExitCode::SUCCESS) } else { Ok(ExitCode::FAILURE) }
     }
 }
-// sirno:witness:mist-commands:end
+// sirno:witness:mist:end
 
 impl StatusArgs {
-    // sirno:witness:project-status-commands:begin
+    // sirno:witness:project-status:begin
     fn run(
         self, config_path: &Path, lake_path: Option<&Path>, quiet: bool,
     ) -> Result<ExitCode, CommandError> {
@@ -1246,10 +1246,10 @@ impl StatusArgs {
         }
         if result.ok { Ok(ExitCode::SUCCESS) } else { Ok(ExitCode::FAILURE) }
     }
-    // sirno:witness:project-status-commands:end
+    // sirno:witness:project-status:end
 }
 
-// sirno:witness:upstream-commands:begin
+// sirno:witness:upstream:begin
 impl UpstreamCommand {
     fn run(
         self, config_path: &std::path::Path, lake_path: Option<&Path>,
@@ -1314,7 +1314,7 @@ impl UpstreamAddArgs {
         Ok(UpstreamAddRequest { domain: entry_atom(&self.domain)?, settings })
     }
 }
-// sirno:witness:upstream-commands:end
+// sirno:witness:upstream:end
 
 fn upstream_domains(domain: Option<String>) -> Result<Vec<EntryAtom>, CommandError> {
     domain.map(|domain| entry_atom(&domain)).transpose().map(|domain| domain.into_iter().collect())
@@ -1325,7 +1325,7 @@ fn entry_atom(raw: &str) -> Result<EntryAtom, CommandError> {
 }
 
 impl TideCommand {
-    // sirno:witness:tide-commands:begin
+    // sirno:witness:tide:begin
     fn run(
         self, config_path: &std::path::Path, lake_path: Option<&Path>,
     ) -> Result<ExitCode, CommandError> {
@@ -1362,7 +1362,7 @@ impl TideCommand {
             }
         }
     }
-    // sirno:witness:tide-commands:end
+    // sirno:witness:tide:end
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -45,5 +45,8 @@ A domain becomes a *glacier* once `.sirno/upstream.toml` records its pin.
 Project-owned local lakelet files block initial crystallization into the same domain.
 Glacier entries parse with the metadata registry discovered inside their own domain,
 and ordinary entry and artifact mutation commands refuse to modify glacier content.
-`sirno upstream status` reports missing caches, missing glaciers, and glacier file drift.
-`upstream-commands` owns the CLI and MCP command spellings.
+`sirno upstream add` declares and crystallizes an upstream in one step,
+`sirno upstream crystallize` materializes declared upstreams (`--locked` restricts to existing pins
+and cached mirrors), `sirno upstream update` refreshes pins and glaciers,
+`sirno upstream remove` deletes a declaration and its glacier,
+and `sirno upstream status` reports missing caches, missing glaciers, and glacier file drift.

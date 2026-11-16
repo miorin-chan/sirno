@@ -77,9 +77,12 @@ When Sirno renders `Sirno.toml`, it places canonical field-level comments above 
 and flags; `sirno util config check` and `sirno util config fix` keep an active `Sirno.toml`
 aligned with those comments while ordinary TOML parsing ignores comments.
 
-Setup commands, utility commands, control files,
-and projection rendering have their own entry homes.
-`project-setup-commands`, `utility-commands`, and `lake-commands` own command behavior.
-`control-files` owns shared `.sirno/` control-file placement.
-`mist` owns projection render settings.
-Structural relation entries own Tide policy.
+`sirno init` initializes a repository interactively, while `sirno init --all` creates `Sirno.toml`,
+seed reservoir entries, and skill wrappers without prompts (`--no-lake`, `--no-skills`, and
+`--claude-skills` customize setup).
+
+Control files, project status, and projection rendering have their own entry homes:
+`control-files` owns shared `.sirno/` control-file placement,
+`project-status` owns the project health dashboard,
+`mist` owns projection render settings,
+and structural relation entries own Tide policy.

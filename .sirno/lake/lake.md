@@ -39,9 +39,14 @@ Read these entries when changing the lake model:
 | projection | `misty-lake` | Selection, rendered workspaces, generated navigation, and intake. |
 | namespaces | `lake-namespace` | Domain prefixes, folder-backed lakelets, and domain ownership. |
 | upstreams | `upstream` | Git-backed upstream declarations, lockfile pins, and glaciers. |
-| commands | `lake-commands` | Lake initialization and reservoir path movement. |
+| status | `project-status` | Project health dashboard across lake checks and mist state. |
 | review | `structural-check` | Structural validation, footer freshness, and witness checks. |
 | history | `tide` | Anchor baselines and dependency review reports. |
+
+`sirno lake init` creates `Sirno.toml` and the default seed entries.
+`sirno lake move PATH` updates `[lake].path` and moves the reservoir directory,
+creating missing destination parents, refusing existing destinations,
+and staging moves into nested subdirectories through a sibling temporary directory.
 
 `[lake].ignore` lists paths relative to the reservoir root that Sirno skips,
 covering each path and its descendants so adjacent tool state such as `.obsidian`

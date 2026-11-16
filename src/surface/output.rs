@@ -283,7 +283,7 @@ pub(crate) fn format_status_result(result: &StatusResult, quiet: bool) -> String
     format_status_result_with_style(result, quiet, OutputStyle::Plain)
 }
 
-// sirno:witness:project-status-commands:begin
+// sirno:witness:project-status:begin
 fn format_status_result_with_style(
     result: &StatusResult, quiet: bool, style: OutputStyle,
 ) -> String {
@@ -362,7 +362,7 @@ fn format_status_result_with_style(
     }
     output
 }
-// sirno:witness:project-status-commands:end
+// sirno:witness:project-status:end
 
 fn check_mode_label(mode: CheckMode) -> &'static str {
     match mode {

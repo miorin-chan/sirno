@@ -67,3 +67,9 @@ and the prose should explain the local meaning in ordinary language.
 
 When an *entry* has *repository* evidence,
 its prose may briefly say what the *witness* is expected to demonstrate.
+
+`sirno entry new` (and MCP `sirno_entry_new`) creates an entry from discovered `--intrinsic` values,
+optional `--structural` targets, and optional body text, refusing to overwrite existing files.
+`sirno entry rename OLD NEW` (and MCP `sirno_entry_rename`) renames an entry address across its file,
+owner artifact directory, structural link targets, generated footers, and repository witness sentinels
+while leaving authored prose outside generated footers untouched.

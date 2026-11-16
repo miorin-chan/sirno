@@ -66,7 +66,8 @@ Mist status compares the projection with the reservoir.
 Mist intake writes changed Markdown entries back to the reservoir
 when the manifest is fresh and the projection is editable.
 
-## Command Surface
-
-`mist-commands` owns mist command spelling and behavior.
-This entry owns selection, projection settings, and render semantics.
+`sirno mist render` (and MCP `sirno_mist_render`) prints changed paths or blocking diagnostics
+before its summary, counting changed entries rather than copied artifacts or manifest writes.
+`--dry` previews generated-footer changes without writing,
+`--override-json` applies temporary in-memory structural render settings without modifying the spec,
+and `sirno mist render delete` strips generated navigation regions from the projection.

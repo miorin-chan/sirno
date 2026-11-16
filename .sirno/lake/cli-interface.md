@@ -58,5 +58,13 @@ Each wrapper delegates to the corresponding grouped move command.
 
 For artifact mutation,
 `sirno artifact ...` and `sirno entry artifact ...` select the same entry operation.
+
+`sirno util` groups non-interactive human operator maintenance outside MCP:
+`completion` emits shell completions,
+`config check | fix` inspects or repairs `Sirno.toml` field comments,
+`entry list | init` inspects or initializes common starter entries,
+`skills init | check | list` manages `.agents/skills/sirno-*` wrappers and optional `--claude-skills` links,
+and `mcp` starts the stdio MCP server (`config`, `skills`, and `mcp` reject `--lake-path`).
+
 CLI commands should remain plain enough to use from a terminal
 and stable enough to share behavior with MCP tools.

@@ -197,7 +197,7 @@ impl SurfaceContext {
     /// Derive the Tide report against the Anchor that `since` selects.
     ///
     /// Without `since`, Anchor is the merge-base with the default branch, then `HEAD`.
-    // sirno:witness:tide-commands:begin
+    // sirno:witness:tide:begin
     pub fn tide_report(&self, since: Option<&str>) -> Result<TideReport, CommandError> {
         TideContext::load(&self.config_path, self.lake_path.as_deref())?.report(since)
     }
@@ -208,7 +208,7 @@ impl SurfaceContext {
     ) -> Result<TideStatusResult, CommandError> {
         Ok(TideStatusResult::from_report(self.tide_report(since)?, mode))
     }
-    // sirno:witness:tide-commands:end
+    // sirno:witness:tide:end
 
     /// Return repository witness records for one entry.
     pub fn witness_records(&self, id: &EntryAddress) -> Result<Vec<WitnessRecord>, CommandError> {
@@ -225,7 +225,7 @@ impl SurfaceContext {
     }
 
     /// Create a Sirno config and ordinary seed entries.
-    // sirno:witness:lake-commands:begin
+    // sirno:witness:lake:begin
     pub fn lake_init(&self, request: LakeInitRequest) -> Result<LakeInitResult, CommandError> {
         let config = SirnoConfig::new(
             request
@@ -249,7 +249,7 @@ impl SurfaceContext {
             ),
         })
     }
-    // sirno:witness:lake-commands:end
+    // sirno:witness:lake:end
 
     /// Create one Markdown entry.
     pub fn entry_new(&self, request: EntryNewRequest) -> Result<EntryFileResult, CommandError> {
@@ -361,7 +361,7 @@ impl SurfaceContext {
         })
     }
 
-    // sirno:witness:upstream-commands:begin
+    // sirno:witness:upstream:begin
     /// Add or replace one upstream and crystallize it.
     pub fn upstream_add(
         &self, request: UpstreamAddRequest,
@@ -473,7 +473,7 @@ impl SurfaceContext {
             Some((&lake, &settings)),
         )?)
     }
-    // sirno:witness:upstream-commands:end
+    // sirno:witness:upstream:end
 
     // sirno:witness:project-config:begin
     /// Check whether `Sirno.toml` contains every canonical config comment.
@@ -756,7 +756,7 @@ impl SurfaceContext {
     }
 
     /// Move the configured Sirno Lake.
-    // sirno:witness:lake-commands:begin
+    // sirno:witness:lake:begin
     pub fn lake_move(&self, lake: PathBuf) -> Result<LakeMoveResult, CommandError> {
         let config = SirnoConfig::from_file(&self.config_path)?;
         let old_lake = config.resolve_lake(&self.config_path);
@@ -773,9 +773,9 @@ impl SurfaceContext {
             message: format!("moved lake {} to {}", old_lake.display(), new_lake.display()),
         })
     }
-    // sirno:witness:lake-commands:end
+    // sirno:witness:lake:end
 
-    // sirno:witness:mist-commands:begin
+    // sirno:witness:mist:begin
     /// Render Markdown links for one misty lake projection.
     pub fn mist_render(
         &self, mist: Option<EntryAtom>, dry: bool,
@@ -929,9 +929,9 @@ impl SurfaceContext {
         })
     }
     // sirno:witness:misty-lake:end
-    // sirno:witness:mist-commands:end
+    // sirno:witness:mist:end
 
-    // sirno:witness:project-status-commands:begin
+    // sirno:witness:project-status:begin
     /// Show the current Sirno project status.
     pub fn status(&self, request: StatusRequest) -> Result<StatusResult, CommandError> {
         let (lake, settings) =
@@ -985,7 +985,7 @@ impl SurfaceContext {
             check: (show.includes_full_details() || !check.ok).then_some(check),
         })
     }
-    // sirno:witness:project-status-commands:end
+    // sirno:witness:project-status:end
 
     /// Return active project metadata needed to render MCP skill resource templates.
     pub fn skill_resource_context(&self) -> Result<SkillResourceContext, CommandError> {
@@ -2166,7 +2166,7 @@ mod tests {
         }
     }
 
-    // sirno:witness:project-status-commands:begin
+    // sirno:witness:project-status:begin
     #[test]
     fn status_is_clean_for_a_valid_lake_at_every_detail_level() {
         use crate::surface::dto::StatusMode;
@@ -2186,7 +2186,7 @@ mod tests {
         create_alpha_entry(&context);
         assert!(context.status(StatusRequest::summary()).unwrap().ok);
     }
-    // sirno:witness:project-status-commands:end
+    // sirno:witness:project-status:end
 
     // sirno:witness:tide:begin
     #[test]
@@ -2226,7 +2226,7 @@ mod tests {
     }
     // sirno:witness:tide:end
 
-    // sirno:witness:project-status-commands:begin
+    // sirno:witness:project-status:begin
     #[test]
     fn summary_status_explains_projection_changes() {
         use crate::surface::output::format_status_result;
@@ -2245,7 +2245,7 @@ mod tests {
         assert!(rendered.contains("1 mist blocker"), "{rendered}");
         assert!(rendered.contains("`sirno mist status`"), "{rendered}");
     }
-    // sirno:witness:project-status-commands:end
+    // sirno:witness:project-status:end
 
     #[test]
     fn mist_render_status_and_intake_round_trip_entry_edits() {
