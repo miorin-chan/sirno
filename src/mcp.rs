@@ -1303,8 +1303,6 @@ Body.
             [
                 "design-doc-writer",
                 "sirno-editor",
-                "sirno-actualizer",
-                "sirno-internalizer",
                 "sirno-narrative-session",
                 "sirno-skill-synthesizer",
                 "sirno-curator",

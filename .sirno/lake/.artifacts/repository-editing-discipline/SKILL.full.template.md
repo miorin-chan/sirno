@@ -19,8 +19,7 @@ Repository material covers source, tests, generated artifacts, configuration,
 README files, design documents outside the configured lake, witness blocks, and skill packages.
 Any important local commitment should trace back to an entry in the active project.
 
-This resource supplies the shared method for actualization and internalization.
-It is usable on its own; neither directional supplement is required.
+This resource supplies the method for both actualization and internalization.
 Apply its steps only to the requested scope.
 Internalizing an existing fact does not require an additional implementation change.
 

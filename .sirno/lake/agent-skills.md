@@ -22,9 +22,7 @@ The durable procedure for each skill lives in its own discipline entry.
 
 | Skill | Discipline entry | Local role |
 |---|---|---|
-| `sirno-editor` | `repository-editing-discipline` | Repository-material edits that start in the lake. |
-| `sirno-actualizer` | `actualization-discipline` | Lake-to-repository work. |
-| `sirno-internalizer` | `internalization-discipline` | Repository-to-lake work. |
+| `sirno-editor` | `repository-editing-discipline` | Repository-material and lake knowledge edits. |
 | `sirno-narrative-session` | `narrative-session-discipline` | Adaptive routes through lake knowledge. |
 | `sirno-skill-synthesizer` | `skill-synthesis-discipline` | Rebuilds MCP resources and wrappers. |
 | `sirno-curator` | `lake-curation-discipline` | Lake-shape audits and approved curation. |
@@ -51,9 +49,7 @@ MCP resource discovery and wrapper maintenance both use that inventory.
 Resource-only methods remain available through MCP without becoming installed Sirno wrappers.
 The inventory preserves the resource roster and packaged skill order.
 
-Actualizer and internalizer load the editor procedure once per active project context,
-then apply their own directional procedure.
-The editor owns the shared repository-editing workflow and remains independently usable.
+`sirno-editor` owns both actualization and internalization in one repository-editing workflow.
 
 Packaged skills are portable.
 They speak from the active project perspective:

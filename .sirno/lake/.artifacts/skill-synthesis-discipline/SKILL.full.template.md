@@ -64,9 +64,6 @@ correct the artifact or wrapper, never the lake.
    Include the runtime metadata slot when a skill depends on active project fields.
    Add nothing the lake does not commit.
    Preserve explicit shared-resource delegation instead of expanding duplicated checklists.
-   Actualizer and internalizer load the editor once per active project context
-   and retain their directional decisions and local failure paths.
-   The editor remains usable without either supplement.
    Shared principles and failure handling may be supplied by the loaded resource.
    If it is unavailable, reuse a prior read from the same project context;
    otherwise report the missing source and continue only grounded read-only inspection.

@@ -68,20 +68,6 @@ const BUNDLED_SKILLS: &[BundledSkill] = &[
     ),
     bundled_skill!(
         wrapper,
-        "sirno-actualizer",
-        "actualization-discipline",
-        "Sirno Actualizer",
-        "Full Sirno actualizer skill text."
-    ),
-    bundled_skill!(
-        wrapper,
-        "sirno-internalizer",
-        "internalization-discipline",
-        "Sirno Internalizer",
-        "Full Sirno internalizer skill text."
-    ),
-    bundled_skill!(
-        wrapper,
         "sirno-narrative-session",
         "narrative-session-discipline",
         "Sirno Narrative Session",

@@ -16,7 +16,7 @@ validates the lake, reads the Tide report, stages narrowly, and commits by defau
 
 The finalizer is not a substitute for editing.
 If the change still needs source, lake, witness, artifact, or skill-synthesis work,
-return to the editor, actualizer, internalizer, curator, or synthesizer first.
+return to the editor, curator, or synthesizer first.
 Skip the commit only when the user explicitly asks to validate only
 or leave the work staged.
 

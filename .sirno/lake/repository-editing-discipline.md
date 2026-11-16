@@ -12,20 +12,19 @@ prerequisite:
   - semantic-locality
   - immutable-update
   - actualize
+  - internalize
   - witness
   - project-config
 refines:
   - methodology
 ---
 
-Repository editing is the procedure for editing repository material in a Sirno-managed project.
-It is also the shared method home for actualization and internalization.
-The editor is usable on its own.
-Directional skills load its MCP resource once per active project context
-and add their local decisions without making the editor depend on either supplement.
+Repository editing is the procedure for editing repository material and internalizing design facts
+in a Sirno-managed project.
+It owns both actualization (lake to repository) and internalization (repository to lake).
 Reuse a loaded resource while its project binding and method remain current.
 After switching projects, read it again after rebinding.
-Apply shared steps only to the requested scope;
+Apply its steps only to the requested scope;
 internalizing an existing fact does not require an additional implementation change.
 Its static full-resource template lives in
 `.artifacts/repository-editing-discipline/SKILL.full.template.md`

@@ -35,8 +35,6 @@ MCP resources are:
 
 - `sirno://skills/design-doc-writer`
 - `sirno://skills/sirno-editor`
-- `sirno://skills/sirno-actualizer`
-- `sirno://skills/sirno-internalizer`
 - `sirno://skills/sirno-narrative-session`
 - `sirno://skills/sirno-skill-synthesizer`
 - `sirno://skills/sirno-curator`

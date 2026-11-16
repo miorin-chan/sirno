@@ -1891,8 +1891,6 @@ mod tests {
             installed.records.iter().map(|record| record.name.as_str()).collect::<Vec<_>>(),
             [
                 "sirno-editor",
-                "sirno-actualizer",
-                "sirno-internalizer",
                 "sirno-narrative-session",
                 "sirno-skill-synthesizer",
                 "sirno-curator",
@@ -1928,7 +1926,8 @@ mod tests {
         let editor = temp.path().join(".agents/skills/sirno-editor/SKILL.md");
         let expected_editor = fs::read(&editor).unwrap();
         fs::write(&editor, "drifted wrapper").unwrap();
-        fs::remove_file(temp.path().join(".agents/skills/sirno-actualizer/SKILL.md")).unwrap();
+        fs::remove_file(temp.path().join(".agents/skills/sirno-narrative-session/SKILL.md"))
+            .unwrap();
 
         let checked = context.skill_wrappers_check().unwrap();
         assert!(!checked.ok);
@@ -1944,7 +1943,7 @@ mod tests {
                 .filter(|record| record.changed)
                 .map(|record| record.name.as_str())
                 .collect::<Vec<_>>(),
-            ["sirno-editor", "sirno-actualizer"]
+            ["sirno-editor", "sirno-narrative-session"]
         );
         assert_eq!(fs::read(editor).unwrap(), expected_editor);
         assert!(context.skill_wrappers_check().unwrap().ok);
@@ -1957,8 +1956,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let context = SurfaceContext::new(temp.path().join(CONFIG_FILE_NAME));
         let installed = context.skill_wrappers_init_with_claude(true).unwrap();
-        assert_eq!(installed.records.len(), 14);
-        for record in &installed.records[7..] {
+        assert_eq!(installed.records.len(), 10);
+        for record in &installed.records[5..] {
             let link = temp.path().join(&record.target_path);
             assert_eq!(
                 fs::read_link(&link).unwrap(),
