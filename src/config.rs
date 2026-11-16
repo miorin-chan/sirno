@@ -13,10 +13,6 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tracing::trace;
 
-use indexmap::IndexMap;
-
-use crate::identifier::EntryAtom;
-
 /// Canonical Sirno project config filename.
 pub const CONFIG_FILE_NAME: &str = "Sirno.toml";
 /// Directory that holds project-local Sirno control files.
@@ -118,196 +114,6 @@ impl LakeSettings {
         }
         Ok(())
     }
-}
-
-/// Ordered upstream lake declarations keyed by their glacier domain.
-pub type UpstreamSettingsMap = IndexMap<EntryAtom, UpstreamSettings>;
-
-// sirno:witness:upstream:begin
-/// Configured upstream Git lake source.
-///
-/// Invariant: exactly one requested ref selector is present.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct UpstreamSettings {
-    /// Git URI or local repository source accepted by Git.
-    pub git: String,
-    /// Branch name to resolve.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub branch: Option<String>,
-    /// Tag name to resolve.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tag: Option<String>,
-    /// Commit-ish to resolve.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rev: Option<String>,
-    /// Project root directory inside the Git tree.
-    #[serde(default = "default_upstream_project", skip_serializing_if = "is_default_project")]
-    pub project: PathBuf,
-    /// Project config manifest path relative to `project`.
-    #[serde(
-        default = "default_upstream_manifest_for_serde",
-        skip_serializing_if = "is_default_upstream_manifest_for_serde"
-    )]
-    pub manifest: PathBuf,
-    /// Upstream mist that selects the crystallized entries.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mist: Option<EntryAtom>,
-}
-
-impl UpstreamSettings {
-    /// Construct branch-pinned upstream settings.
-    pub fn branch(git: impl Into<String>, branch: impl Into<String>) -> Self {
-        Self {
-            git: git.into(),
-            branch: Some(branch.into()),
-            tag: None,
-            rev: None,
-            project: default_upstream_project(),
-            manifest: default_upstream_manifest_for_serde(),
-            mist: None,
-        }
-    }
-
-    /// Construct tag-pinned upstream settings.
-    pub fn tag(git: impl Into<String>, tag: impl Into<String>) -> Self {
-        Self {
-            git: git.into(),
-            branch: None,
-            tag: Some(tag.into()),
-            rev: None,
-            project: default_upstream_project(),
-            manifest: default_upstream_manifest_for_serde(),
-            mist: None,
-        }
-    }
-
-    /// Construct commit-pinned upstream settings.
-    pub fn rev(git: impl Into<String>, rev: impl Into<String>) -> Self {
-        Self {
-            git: git.into(),
-            branch: None,
-            tag: None,
-            rev: Some(rev.into()),
-            project: default_upstream_project(),
-            manifest: default_upstream_manifest_for_serde(),
-            mist: None,
-        }
-    }
-
-    /// Return these settings with one upstream mist selected.
-    pub fn with_mist(mut self, mist: EntryAtom) -> Self {
-        self.mist = Some(mist);
-        self
-    }
-
-    /// Return the requested ref selector.
-    pub fn selector(&self) -> UpstreamRef<'_> {
-        if let Some(branch) = &self.branch {
-            UpstreamRef::Branch(branch)
-        } else if let Some(tag) = &self.tag {
-            UpstreamRef::Tag(tag)
-        } else if let Some(rev) = &self.rev {
-            UpstreamRef::Rev(rev)
-        } else {
-            panic!("validated upstream settings always have one selector")
-        }
-    }
-
-    fn validate(&self, domain: &EntryAtom) -> Result<(), ConfigError> {
-        if self.git.trim().is_empty() {
-            return Err(ConfigError::UpstreamGitSource(domain.clone()));
-        }
-        let ref_count = [self.branch.as_ref(), self.tag.as_ref(), self.rev.as_ref()]
-            .into_iter()
-            .flatten()
-            .count();
-        if ref_count != 1 {
-            return Err(ConfigError::UpstreamRefSelector(domain.clone()));
-        }
-        for selector in
-            [self.branch.as_ref(), self.tag.as_ref(), self.rev.as_ref()].into_iter().flatten()
-        {
-            if selector.trim().is_empty() {
-                return Err(ConfigError::UpstreamRefSelector(domain.clone()));
-            }
-        }
-        validate_upstream_project_path(domain, &self.project)?;
-        validate_upstream_manifest_path(domain, &self.manifest)?;
-        Ok(())
-    }
-}
-// sirno:witness:upstream:end
-
-/// Requested upstream Git ref selector.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UpstreamRef<'a> {
-    /// Branch name.
-    Branch(&'a str),
-    /// Tag name.
-    Tag(&'a str),
-    /// Commit-ish.
-    Rev(&'a str),
-}
-
-fn default_upstream_project() -> PathBuf {
-    PathBuf::from(".")
-}
-
-fn is_default_project(path: &PathBuf) -> bool {
-    path == &default_upstream_project()
-}
-
-pub(crate) fn default_upstream_manifest_for_serde() -> PathBuf {
-    PathBuf::from(CONFIG_FILE_NAME)
-}
-
-pub(crate) fn is_default_upstream_manifest_for_serde(path: &PathBuf) -> bool {
-    path == &default_upstream_manifest_for_serde()
-}
-
-fn validate_upstream_project_path(domain: &EntryAtom, path: &Path) -> Result<(), ConfigError> {
-    if path.as_os_str().is_empty() || path.is_absolute() {
-        return Err(ConfigError::UpstreamProjectPath { domain: domain.clone(), path: path.into() });
-    }
-    for component in path.components() {
-        if matches!(component, Component::ParentDir | Component::RootDir | Component::Prefix(_)) {
-            return Err(ConfigError::UpstreamProjectPath {
-                domain: domain.clone(),
-                path: path.into(),
-            });
-        }
-    }
-    Ok(())
-}
-
-fn validate_upstream_manifest_path(domain: &EntryAtom, path: &Path) -> Result<(), ConfigError> {
-    if path.as_os_str().is_empty() || path.is_absolute() {
-        return Err(ConfigError::UpstreamManifestPath {
-            domain: domain.clone(),
-            path: path.into(),
-        });
-    }
-    let mut has_file_component = false;
-    for component in path.components() {
-        match component {
-            | Component::Normal(_) => has_file_component = true,
-            | Component::CurDir => {}
-            | _ => {
-                return Err(ConfigError::UpstreamManifestPath {
-                    domain: domain.clone(),
-                    path: path.into(),
-                });
-            }
-        }
-    }
-    if !has_file_component {
-        return Err(ConfigError::UpstreamManifestPath {
-            domain: domain.clone(),
-            path: path.into(),
-        });
-    }
-    Ok(())
 }
 
 /// One repository member that Sirno scans through `mosaika`.
@@ -474,9 +280,6 @@ impl WitnessSettings {
 pub struct SirnoConfig {
     /// Configured Sirno Lake settings.
     pub lake: LakeSettings,
-    /// Configured upstream lakes.
-    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
-    pub upstreams: UpstreamSettingsMap,
     /// Configured repository artifact members.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repo: Option<RepoSettings>,
@@ -494,7 +297,6 @@ impl SirnoConfig {
     pub fn new(lake: impl Into<PathBuf>) -> Self {
         Self {
             lake: LakeSettings::new(lake),
-            upstreams: UpstreamSettingsMap::new(),
             repo: None,
             witness: WitnessSettings::standard(),
             check: CheckSettings::default(),
@@ -506,11 +308,6 @@ impl SirnoConfig {
     pub fn with_lake(mut self, lake: impl Into<PathBuf>) -> Self {
         self.lake.path = lake.into();
         self
-    }
-
-    /// Remove one upstream declaration.
-    pub fn remove_upstream(&mut self, domain: &EntryAtom) -> Option<UpstreamSettings> {
-        self.upstreams.shift_remove(domain)
     }
 
     /// Default config for a new Sirno-managed repository.
@@ -621,9 +418,6 @@ impl SirnoConfig {
         if let Some(repo) = &self.repo {
             repo.validate()?;
         }
-        for (domain, upstream) in &self.upstreams {
-            upstream.validate(domain)?;
-        }
         self.witness.validate()?;
         Ok(())
     }
@@ -668,11 +462,6 @@ impl ConfigRenderer {
             )?;
         }
         // sirno:witness:project-config:end
-
-        if !config.upstreams.is_empty() {
-            self.out.push('\n');
-            self.push_upstreams(&config.upstreams)?;
-        }
 
         if let Some(repo) = &config.repo {
             self.out.push('\n');
@@ -766,48 +555,6 @@ impl ConfigRenderer {
         self.out.push_str("]]\n");
     }
 
-    fn push_upstreams(&mut self, upstreams: &UpstreamSettingsMap) -> Result<(), toml::ser::Error> {
-        for (index, (domain, upstream)) in upstreams.iter().enumerate() {
-            if index > 0 {
-                self.out.push('\n');
-            }
-            self.push_table(&format!("upstreams.{domain}"));
-            // sirno:witness:project-config:begin
-            if index == 0 {
-                self.out
-                    .push_str(
-                        "# Git-backed upstream lake crystallized into a glacier under this entry domain.\n",
-                    );
-                self.out
-                    .push_str("# Optional manifest selects the upstream project config file.\n");
-                self.out.push_str(
-                    "# Optional mist selects the imported portion from the upstream project.\n",
-                );
-            }
-            // sirno:witness:project-config:end
-            self.push_bare_field("git", &upstream.git)?;
-            if let Some(branch) = &upstream.branch {
-                self.push_bare_field("branch", branch)?;
-            }
-            if let Some(tag) = &upstream.tag {
-                self.push_bare_field("tag", tag)?;
-            }
-            if let Some(rev) = &upstream.rev {
-                self.push_bare_field("rev", rev)?;
-            }
-            if !is_default_project(&upstream.project) {
-                self.push_bare_field("project", &upstream.project)?;
-            }
-            if !is_default_upstream_manifest_for_serde(&upstream.manifest) {
-                self.push_bare_field("manifest", &upstream.manifest)?;
-            }
-            if let Some(mist) = &upstream.mist {
-                self.push_bare_field("mist", mist)?;
-            }
-        }
-        Ok(())
-    }
-
     fn toml_value<T: Serialize + ?Sized>(value: &T) -> Result<String, toml::ser::Error> {
         Ok(toml::Value::try_from(value)?.to_string())
     }
@@ -878,28 +625,6 @@ pub enum ConfigError {
         /// Zero-based delimiter pair index.
         index: usize,
     },
-    /// An upstream Git source is empty.
-    #[error("upstream `{0}` git source must not be empty")]
-    UpstreamGitSource(EntryAtom),
-    /// An upstream must have exactly one ref selector.
-    #[error("upstream `{0}` must configure exactly one of branch, tag, or rev")]
-    UpstreamRefSelector(EntryAtom),
-    /// An upstream project path is not a normal Git-tree-relative path.
-    #[error("upstream `{domain}` project path must be relative within the Git tree: {path}")]
-    UpstreamProjectPath {
-        /// Glacier domain.
-        domain: EntryAtom,
-        /// Invalid project path.
-        path: PathBuf,
-    },
-    /// An upstream manifest path is not a normal Git-tree-relative file path.
-    #[error("upstream `{domain}` manifest path must be relative within the Git tree: {path}")]
-    UpstreamManifestPath {
-        /// Glacier domain.
-        domain: EntryAtom,
-        /// Invalid manifest path.
-        path: PathBuf,
-    },
     /// The config file could not be created.
     #[error("failed to create config file {path}")]
     Create {
@@ -934,9 +659,6 @@ impl ConfigError {
             | Self::RepoMemberPath(_) => {
                 Some(format!("Use a path relative to the directory containing {CONFIG_FILE_NAME}."))
             }
-            | Self::UpstreamRefSelector(_) => Some(
-                "Configure exactly one of `branch`, `tag`, or `rev` for the upstream.".to_owned(),
-            ),
             | _ => None,
         }
     }
@@ -984,50 +706,11 @@ path = "docs"
         );
 
         assert_eq!(config.lake.path, PathBuf::from("docs"));
-        assert!(config.upstreams.is_empty());
         assert!(config.lake.ignore.is_empty());
         assert_eq!(config.repo, None);
         assert_eq!(config.witness, test_witness_syntax());
         assert_eq!(config.check, CheckSettings::default());
         assert!(config.check.render_enabled());
-    }
-
-    #[test]
-    fn parses_upstream_settings() {
-        let config = parse_config(
-            r#"
-[lake]
-path = "docs"
-
-[upstreams.core]
-git = "https://example.invalid/core.git"
-branch = "main"
-project = "packages/core"
-manifest = "config/Core.toml"
-mist = "public"
-
-[upstreams.std]
-git = "../std.git"
-tag = "stable"
-"#,
-        );
-
-        assert_eq!(
-            config.upstreams.get(&EntryAtom::new("core").unwrap()),
-            Some(&UpstreamSettings {
-                git: "https://example.invalid/core.git".to_owned(),
-                branch: Some("main".to_owned()),
-                tag: None,
-                rev: None,
-                project: PathBuf::from("packages/core"),
-                manifest: PathBuf::from("config/Core.toml"),
-                mist: Some(EntryAtom::new("public").unwrap()),
-            })
-        );
-        assert_eq!(
-            config.upstreams.get(&EntryAtom::new("std").unwrap()),
-            Some(&UpstreamSettings::tag("../std.git", "stable"))
-        );
     }
 
     #[test]
@@ -1257,74 +940,6 @@ members = ["../outside"]
     }
 
     #[test]
-    fn rejects_invalid_upstream_ref_selectors_and_project_paths() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join(CONFIG_FILE_NAME);
-        fs::write(
-            &path,
-            config_source(
-                r#"
-[lake]
-path = "docs"
-
-[upstreams.core]
-git = "../core.git"
-branch = "main"
-tag = "stable"
-"#,
-            ),
-        )
-        .unwrap();
-
-        let error = SirnoConfig::from_file(&path).unwrap_err();
-        assert!(
-            matches!(error, ConfigError::UpstreamRefSelector(domain) if domain.as_str() == "core")
-        );
-
-        fs::write(
-            &path,
-            config_source(
-                r#"
-[lake]
-path = "docs"
-
-[upstreams.core]
-git = "../core.git"
-branch = "main"
-project = "../core"
-"#,
-            ),
-        )
-        .unwrap();
-
-        let error = SirnoConfig::from_file(&path).unwrap_err();
-        assert!(
-            matches!(error, ConfigError::UpstreamProjectPath { domain, .. } if domain.as_str() == "core")
-        );
-
-        fs::write(
-            &path,
-            config_source(
-                r#"
-[lake]
-path = "docs"
-
-[upstreams.core]
-git = "../core.git"
-branch = "main"
-manifest = "../Sirno.toml"
-"#,
-            ),
-        )
-        .unwrap();
-
-        let error = SirnoConfig::from_file(&path).unwrap_err();
-        assert!(
-            matches!(error, ConfigError::UpstreamManifestPath { domain, .. } if domain.as_str() == "core")
-        );
-    }
-
-    #[test]
     fn rejects_empty_witness_regex() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join(CONFIG_FILE_NAME);
@@ -1518,18 +1133,12 @@ delimiters = []
     }
 
     #[test]
-    fn rendered_config_keeps_selected_comments_and_structural_link_order() {
-        let mut upstream = UpstreamSettings::branch("https://example.invalid/core.git", "main");
-        upstream.project = PathBuf::from("packages/core");
-        upstream.manifest = PathBuf::from("config/Core.toml");
-        upstream.mist = Some(EntryAtom::new("public").unwrap());
-        let upstreams = UpstreamSettingsMap::from([(EntryAtom::new("core").unwrap(), upstream)]);
+    fn rendered_config_keeps_selected_comments_and_table_order() {
         let config = SirnoConfig {
             lake: LakeSettings {
                 path: PathBuf::from("docs"),
                 ignore: vec![PathBuf::from(".obsidian")],
             },
-            upstreams,
             repo: Some(RepoSettings { members: vec![RepoMember::new("src").unwrap()] }),
             witness: test_witness_syntax(),
             check: CheckSettings { render: Some(false) },
@@ -1542,21 +1151,6 @@ delimiters = []
         assert!(source.contains("# Sirno Lake path"));
         assert!(source.contains("# Paths in lake that Sirno skips"));
         assert!(!source.contains("[anchor]"));
-        assert!(source.contains("[upstreams.core]"));
-        assert!(source.contains(
-            "# Git-backed upstream lake crystallized into a glacier under this entry domain."
-        ));
-        assert!(source.contains("# Optional manifest selects the upstream project config file."));
-        assert!(
-            source.contains(
-                "# Optional mist selects the imported portion from the upstream project."
-            )
-        );
-        assert!(source.contains("git = \"https://example.invalid/core.git\""));
-        assert!(source.contains("branch = \"main\""));
-        assert!(source.contains("project = \"packages/core\""));
-        assert!(source.contains("manifest = \"config/Core.toml\""));
-        assert!(source.contains("mist = \"public\""));
         assert!(source.contains("# Repository files, directories, or globs"));
         assert!(source.contains("# Witness delimiter regex pairs"));
         assert!(source.contains(&format!(
@@ -1569,7 +1163,9 @@ delimiters = []
         assert!(!source.contains("[structural]"));
         assert!(!source.contains("[render]"));
         assert!(!source.contains("[render.structural]"));
-        assert_before(&source, "[upstreams.core]", "[repo]");
+        assert_before(&source, "[lake]", "[repo]");
+        assert_before(&source, "[repo]", "[witness]");
+        assert_before(&source, "[witness]", "[check]");
     }
 
     #[test]

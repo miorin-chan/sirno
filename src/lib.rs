@@ -35,8 +35,7 @@ pub use crate::check::{
 };
 pub use crate::config::{
     CONFIG_FILE_NAME, CheckSettings, ConfigError, LakeSettings, RepoMember, RepoSettings,
-    SIRNO_CONTROL_DIR_NAME, SirnoConfig, UpstreamRef, UpstreamSettings, UpstreamSettingsMap,
-    WitnessDelimiterSettings, WitnessSettings,
+    SIRNO_CONTROL_DIR_NAME, SirnoConfig, WitnessDelimiterSettings, WitnessSettings,
 };
 pub use crate::entry::{
     Entry, EntryIntrinsicFields, EntryMeta, EntryMetaType, EntryMetadata, EntryParseError,
