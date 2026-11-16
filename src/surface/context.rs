@@ -29,13 +29,12 @@ use crate::surface::output::{display_path, display_paths, output_path, query_res
 use crate::surface::rg::{RgPreprocessorLink, resolve_lake_path_for_rg};
 use crate::{
     CONFIG_FILE_NAME, CheckMode, Entry, EntryAddress, EntryArtifactPath, EntryAtom, EntryDirectory,
-    EntryDirectoryCheckSettings, EntryDirectoryError, EntryDirectoryReport,
-    EntryDirectoryWritePolicy, EntryIntrinsicFields, EntryMetadata, EntryParseError, EntryQuery,
-    EntryStructuralMatcher, GenLinkDirectoryReport, GeneratedLinkBody, GitWorktree, MetaFile,
-    MetaRegistry, MistManifest, MistManifestEntry, MistRenderSettings, MistSpec,
-    SIRNO_CONTROL_DIR_NAME, SirnoConfig, StructuralEdgeIndex, StructuralSettings, Tide,
-    TideEntrySnapshot, UpstreamCrystallizeReport, UpstreamFile, UpstreamGitCache,
-    UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord,
+    EntryDirectoryCheckSettings, EntryDirectoryError, EntryDirectoryReport, EntryIntrinsicFields,
+    EntryMetadata, EntryParseError, EntryQuery, EntryStructuralMatcher, GenLinkDirectoryReport,
+    GeneratedLinkBody, GitWorktree, MetaFile, MetaRegistry, MistManifest, MistManifestEntry,
+    MistRenderSettings, MistSpec, SIRNO_CONTROL_DIR_NAME, SirnoConfig, StructuralEdgeIndex,
+    StructuralSettings, Tide, TideEntrySnapshot, UpstreamCrystallizeReport, UpstreamFile,
+    UpstreamGitCache, UpstreamStatusReport, VagueEntryQuery, WitnessCheckSettings, WitnessRecord,
 };
 
 #[derive(Clone, Debug)]
@@ -828,9 +827,7 @@ impl SurfaceContext {
         let mut extra_changed_paths = directory.write_with_artifacts(
             &rendered_entries,
             &selected_artifacts,
-            EntryDirectoryWritePolicy::ReplaceDirectory {
-                ignore: mist.projection_settings.ignore.clone(),
-            },
+            mist.projection_settings.ignore.clone(),
         )?;
         let report = GenLinkDirectoryReport::new(
             &mist.projection_path,

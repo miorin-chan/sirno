@@ -279,18 +279,6 @@ impl GlacierReport {
     }
 }
 
-/// Conflict policy for writing a complete Sirno Lake entry directory.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum EntryDirectoryWritePolicy {
-    /// Require the target directory to be absent or empty before writing entries.
-    EmptyDirectory,
-    /// Replace managed Markdown entries while preserving ignored paths.
-    ReplaceDirectory {
-        /// Lake-root-relative paths preserved by checkout.
-        ignore: Vec<PathBuf>,
-    },
-}
-
 impl EntryFileDiagnostic {
     // sirno:witness:diagnostics:begin
     /// Construct a diagnostic for one path.
@@ -579,7 +567,7 @@ impl EntryDirectory {
             return Ok(Vec::new());
         }
         if !owner_root.is_dir() {
-            return Err(EntryDirectoryError::CheckoutConflict(owner_root));
+            return Err(EntryDirectoryError::UnmanagedPath(owner_root));
         }
 
         let mut artifacts = Vec::new();
@@ -589,7 +577,7 @@ impl EntryDirectory {
                 continue;
             }
             if !file_type.is_file() {
-                return Err(EntryDirectoryError::CheckoutConflict(path));
+                return Err(EntryDirectoryError::UnmanagedPath(path));
             }
             let relative_path = path.strip_prefix(&owner_root).map_err(|source| {
                 EntryDirectoryError::StripRoot {
@@ -893,7 +881,7 @@ impl EntryDirectory {
         let old_artifacts = self.entry_artifact_directory(old_id);
         if old_artifacts.exists() {
             if !old_artifacts.is_dir() {
-                return Err(EntryDirectoryError::CheckoutConflict(old_artifacts));
+                return Err(EntryDirectoryError::UnmanagedPath(old_artifacts));
             }
             let new_artifacts = self.entry_artifact_directory(new_id);
             if new_artifacts.exists() {
@@ -918,28 +906,17 @@ impl EntryDirectory {
         Ok(EntryRenameReport { old_id: old_id.clone(), new_id: new_id.clone(), changed_paths })
     }
 
-    /// Write a complete Sirno Lake entry directory.
-    ///
-    /// The write policy controls how existing target contents are handled.
+    /// Replace managed Markdown entries and lake-owned artifacts while preserving ignored paths.
     // sirno:witness:reservoir:begin
-    pub fn write(
-        &self, entries: &[Entry], policy: EntryDirectoryWritePolicy,
-    ) -> Result<Vec<PathBuf>, EntryDirectoryError> {
-        self.write_with_artifacts(entries, &[], policy)
-    }
-
-    /// Write a complete Sirno Lake entry directory with lake-owned artifacts.
-    ///
-    /// The write policy controls how existing target contents are handled.
     pub fn write_with_artifacts(
-        &self, entries: &[Entry], artifacts: &[EntryArtifact], policy: EntryDirectoryWritePolicy,
+        &self, entries: &[Entry], artifacts: &[EntryArtifact], ignore: Vec<PathBuf>,
     ) -> Result<Vec<PathBuf>, EntryDirectoryError> {
         trace!(
             "write_entry_directory begin: root={} entries={}",
             self.root.display(),
             entries.len()
         );
-        self.prepare_target(policy)?;
+        self.prepare_target(ignore)?;
         let mut paths = Vec::new();
         for entry in entries {
             paths.push(self.write_new_entry_file(entry)?);
@@ -1013,87 +990,34 @@ impl EntryDirectory {
         self.generate_links_with_ignored_paths(settings, Vec::<PathBuf>::new())
     }
 
-    /// Check which generated Markdown link footers would change in this directory.
-    ///
-    /// No file is written.
-    pub fn check_generated_links(
-        &self, settings: &StructuralSettings,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        self.check_generated_links_with_ignored_paths(settings, Vec::<PathBuf>::new())
-    }
-
     /// Generate Markdown link footers for this directory with ignored paths.
     ///
     /// Ignored paths are relative to the entry directory root.
     pub fn generate_links_with_ignored_paths(
         &self, settings: &StructuralSettings, ignore: impl IntoIterator<Item = PathBuf>,
     ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        self.process_generated_links(settings, ignore, GenLinkOperation::Write)
+        let check_settings = EntryDirectoryCheckSettings {
+            render: false,
+            ignore: ignore.into_iter().collect(),
+            ..EntryDirectoryCheckSettings::default()
+        };
+        trace!("gen_link_entry_directory begin: root={}", self.root.display());
+        let checked = self.check_with_settings(CheckMode::Review, &check_settings)?;
+        self.write_checked_generated_links(checked, settings)
     }
 
     /// Generate Markdown link footers using directory check settings.
     pub fn generate_links_with_check_settings(
         &self, settings: &EntryDirectoryCheckSettings,
     ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        self.process_generated_links_with_check_settings(settings, GenLinkOperation::Write)
-    }
-
-    /// Check which generated Markdown link footers would change with ignored paths.
-    ///
-    /// Ignored paths are relative to the entry directory root.
-    /// No file is written.
-    pub fn check_generated_links_with_ignored_paths(
-        &self, settings: &StructuralSettings, ignore: impl IntoIterator<Item = PathBuf>,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        self.process_generated_links(settings, ignore, GenLinkOperation::Check)
-    }
-
-    /// Check generated Markdown link footers using directory check settings.
-    ///
-    /// No file is written.
-    pub fn check_generated_links_with_check_settings(
-        &self, settings: &EntryDirectoryCheckSettings,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        self.process_generated_links_with_check_settings(settings, GenLinkOperation::Check)
-    }
-
-    fn process_generated_links(
-        &self, settings: &StructuralSettings, ignore: impl IntoIterator<Item = PathBuf>,
-        operation: GenLinkOperation,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        let check_settings = EntryDirectoryCheckSettings {
-            render: false,
-            ignore: ignore.into_iter().collect(),
-            ..EntryDirectoryCheckSettings::default()
-        };
-        self.process_generated_links_inner(&check_settings, settings, operation)
-    }
-
-    fn process_generated_links_with_check_settings(
-        &self, settings: &EntryDirectoryCheckSettings, operation: GenLinkOperation,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
         let check_settings = EntryDirectoryCheckSettings { render: false, ..settings.clone() };
         let checked = self.check_with_settings(CheckMode::Review, &check_settings)?;
         let structural = checked.structural().clone();
-        self.process_checked_generated_links(checked, &structural, operation)
+        self.write_checked_generated_links(checked, &structural)
     }
 
-    fn process_generated_links_inner(
-        &self, check_settings: &EntryDirectoryCheckSettings, structural: &StructuralSettings,
-        operation: GenLinkOperation,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        trace!(
-            "gen_link_entry_directory begin: root={} operation={}",
-            self.root.display(),
-            operation.label()
-        );
-        let checked = self.check_with_settings(CheckMode::Review, check_settings)?;
-        self.process_checked_generated_links(checked, structural, operation)
-    }
-
-    fn process_checked_generated_links(
+    fn write_checked_generated_links(
         &self, checked: EntryDirectoryReport, structural: &StructuralSettings,
-        operation: GenLinkOperation,
     ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
         if checked.has_errors() {
             return Err(EntryDirectoryError::InvalidEntryDirectory(self.root.clone()));
@@ -1110,62 +1034,6 @@ impl EntryDirectory {
             let body = GeneratedLinkBody::new(&entry.body).apply(&footer)?;
             let rendered = Entry::replace_markdown_body(&source, &body)?;
             if rendered != source {
-                if operation.writes() {
-                    fs::write(path, rendered).map_err(|source| EntryDirectoryError::WriteFile {
-                        path: path.to_path_buf(),
-                        source,
-                    })?;
-                }
-                changed_paths.push(path.to_path_buf());
-            }
-        }
-
-        trace!(
-            "gen_link_entry_directory end: entries={} changed={}",
-            checked.entries().len(),
-            changed_paths.len()
-        );
-        Ok(GenLinkDirectoryReport {
-            root: self.root.clone(),
-            entry_count: checked.entries().len(),
-            changed_entry_count: changed_paths.len(),
-            changed_paths,
-        })
-    }
-
-    /// Delete generated Markdown link footers from this Sirno Lake entry directory.
-    ///
-    /// The directory must parse cleanly before any file is written.
-    pub fn delete_generated_links(&self) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        self.delete_generated_links_with_ignored_paths(Vec::<PathBuf>::new())
-    }
-
-    /// Delete generated Markdown link footers with ignored paths.
-    ///
-    /// Ignored paths are relative to the entry directory root.
-    pub fn delete_generated_links_with_ignored_paths(
-        &self, ignore: impl IntoIterator<Item = PathBuf>,
-    ) -> Result<GenLinkDirectoryReport, EntryDirectoryError> {
-        trace!("delete_gen_link_entry_directory begin: root={}", self.root.display());
-        let check_settings = EntryDirectoryCheckSettings {
-            render: false,
-            ignore: ignore.into_iter().collect(),
-            ..EntryDirectoryCheckSettings::default()
-        };
-        let checked = self.check_with_settings(CheckMode::Edit, &check_settings)?;
-        if checked.has_errors() {
-            return Err(EntryDirectoryError::InvalidEntryDirectory(self.root.clone()));
-        }
-
-        let mut changed_paths = Vec::new();
-        for entry in checked.entries() {
-            let path = checked
-                .entry_file_path(&entry.id)
-                .ok_or_else(|| EntryDirectoryError::MissingEntryFilePath(entry.id.clone()))?;
-            let source = fs::read_to_string(path)?;
-            let body = GeneratedLinkBody::new(&entry.body).delete()?;
-            let rendered = Entry::replace_markdown_body(&source, &body)?;
-            if rendered != source {
                 fs::write(path, rendered).map_err(|source| EntryDirectoryError::WriteFile {
                     path: path.to_path_buf(),
                     source,
@@ -1175,7 +1043,7 @@ impl EntryDirectory {
         }
 
         trace!(
-            "delete_gen_link_entry_directory end: entries={} changed={}",
+            "gen_link_entry_directory end: entries={} changed={}",
             checked.entries().len(),
             changed_paths.len()
         );
@@ -1242,34 +1110,16 @@ impl EntryDirectory {
     }
     // sirno:witness:entry-artifact:end
 
-    fn prepare_target(&self, policy: EntryDirectoryWritePolicy) -> Result<(), EntryDirectoryError> {
-        match policy {
-            | EntryDirectoryWritePolicy::EmptyDirectory => {
-                if self.root.exists() {
-                    if !self.root.is_dir() {
-                        return Err(EntryDirectoryError::NotDirectory(self.root.clone()));
-                    }
-                    if fs::read_dir(&self.root)?.next().is_some() {
-                        return Err(EntryDirectoryError::DirectoryNotEmpty(self.root.clone()));
-                    }
-                } else {
-                    fs::create_dir_all(&self.root)?;
-                }
+    fn prepare_target(&self, ignore: Vec<PathBuf>) -> Result<(), EntryDirectoryError> {
+        if self.root.exists() {
+            if !self.root.is_dir() {
+                return Err(EntryDirectoryError::NotDirectory(self.root.clone()));
             }
-            | EntryDirectoryWritePolicy::ReplaceDirectory { ignore } => {
-                if self.root.exists() {
-                    if !self.root.is_dir() {
-                        return Err(EntryDirectoryError::NotDirectory(self.root.clone()));
-                    }
-                    let settings = EntryDirectoryCheckSettings {
-                        ignore,
-                        ..EntryDirectoryCheckSettings::default()
-                    };
-                    self.remove_managed_entry_files(&settings)?;
-                } else {
-                    fs::create_dir_all(&self.root)?;
-                }
-            }
+            let settings =
+                EntryDirectoryCheckSettings { ignore, ..EntryDirectoryCheckSettings::default() };
+            self.remove_managed_entry_files(&settings)?;
+        } else {
+            fs::create_dir_all(&self.root)?;
         }
         Ok(())
     }
@@ -1288,7 +1138,7 @@ impl EntryDirectory {
             return Ok(Vec::new());
         }
         if !domain_root.is_dir() {
-            return Err(EntryDirectoryError::CheckoutConflict(domain_root));
+            return Err(EntryDirectoryError::UnmanagedPath(domain_root));
         }
 
         let mut changed = Vec::new();
@@ -1313,7 +1163,7 @@ impl EntryDirectory {
             if !metadata.file_type().is_file()
                 || path.extension().and_then(|extension| extension.to_str()) != Some("md")
             {
-                return Err(EntryDirectoryError::CheckoutConflict(path));
+                return Err(EntryDirectoryError::UnmanagedPath(path));
             }
             fs::remove_file(&path)?;
             changed.push(path);
@@ -1333,7 +1183,7 @@ impl EntryDirectory {
             return Ok(());
         }
         if !domain_root.is_dir() {
-            return Err(EntryDirectoryError::CheckoutConflict(domain_root));
+            return Err(EntryDirectoryError::UnmanagedPath(domain_root));
         }
 
         for path in sorted_recursive_paths(&domain_root)? {
@@ -1353,7 +1203,7 @@ impl EntryDirectory {
             if !metadata.file_type().is_file()
                 || path.extension().and_then(|extension| extension.to_str()) != Some("md")
             {
-                return Err(EntryDirectoryError::CheckoutConflict(path));
+                return Err(EntryDirectoryError::UnmanagedPath(path));
             }
             return Err(EntryDirectoryError::UnmanagedGlacierPath(path));
         }
@@ -1368,7 +1218,7 @@ impl EntryDirectory {
             return Ok(Vec::new());
         }
         if !artifact_root.is_dir() {
-            return Err(EntryDirectoryError::CheckoutConflict(artifact_root));
+            return Err(EntryDirectoryError::UnmanagedPath(artifact_root));
         }
 
         let mut changed = Vec::new();
@@ -1396,7 +1246,7 @@ impl EntryDirectory {
             return Ok(());
         }
         if !artifact_root.is_dir() {
-            return Err(EntryDirectoryError::CheckoutConflict(artifact_root));
+            return Err(EntryDirectoryError::UnmanagedPath(artifact_root));
         }
 
         for owner_root in sorted_directory_paths(&artifact_root)? {
@@ -1434,7 +1284,7 @@ impl EntryDirectory {
                 continue;
             }
             if is_reserved_builtin_root(relative_path) {
-                return Err(EntryDirectoryError::CheckoutConflict(path));
+                return Err(EntryDirectoryError::UnmanagedPath(path));
             }
             if file_type.is_dir() {
                 self.remove_managed_entry_files_in(&path, settings)?;
@@ -1451,7 +1301,7 @@ impl EntryDirectory {
                 continue;
             }
 
-            return Err(EntryDirectoryError::CheckoutConflict(path));
+            return Err(EntryDirectoryError::UnmanagedPath(path));
         }
         Ok(())
     }
@@ -1511,25 +1361,6 @@ impl EntryDirectory {
             directory = parent;
         }
         Ok(())
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum GenLinkOperation {
-    Check,
-    Write,
-}
-
-impl GenLinkOperation {
-    fn label(self) -> &'static str {
-        match self {
-            | Self::Check => "check",
-            | Self::Write => "write",
-        }
-    }
-
-    fn writes(self) -> bool {
-        self == Self::Write
     }
 }
 
@@ -2043,12 +1874,9 @@ pub enum EntryDirectoryError {
     /// The requested entry directory path is not a directory.
     #[error("entry address is not a directory: {0}")]
     NotDirectory(PathBuf),
-    /// The target entry directory must be empty for this write policy.
-    #[error("entry directory must be empty before checkout: {0}")]
-    DirectoryNotEmpty(PathBuf),
-    /// Checkout would overwrite a path that is not a managed entry file.
-    #[error("checkout conflict at unmanaged path: {0}")]
-    CheckoutConflict(PathBuf),
+    /// Writing would overwrite a path that is not a managed entry file.
+    #[error("refusing to overwrite unmanaged path: {0}")]
+    UnmanagedPath(PathBuf),
     /// Entry rename source and destination paths must differ.
     #[error("entry rename source and destination are both `{0}`")]
     RenameSameId(EntryAddress),
@@ -3356,11 +3184,10 @@ Body.
         let entry = Entry::new(EntryAddress::new("new").unwrap(), metadata, "Body.\n");
 
         entry_directory(&root)
-            .write(
+            .write_with_artifacts(
                 std::slice::from_ref(&entry),
-                EntryDirectoryWritePolicy::ReplaceDirectory {
-                    ignore: vec![PathBuf::from(".obsidian")],
-                },
+                &[],
+                vec![PathBuf::from(".obsidian")],
             )
             .unwrap();
 
@@ -3386,11 +3213,7 @@ Body.
         );
 
         directory
-            .write_with_artifacts(
-                std::slice::from_ref(&entry),
-                &[artifact],
-                EntryDirectoryWritePolicy::ReplaceDirectory { ignore: Vec::new() },
-            )
+            .write_with_artifacts(std::slice::from_ref(&entry), &[artifact], Vec::new())
             .unwrap();
 
         assert!(!root.join("old.md").exists());
@@ -3410,11 +3233,10 @@ Body.
         let metadata = crate::entry::seed_intrinsic_metadata("New", "New entry.").unwrap();
         let entry = Entry::new(EntryAddress::new("new").unwrap(), metadata, "Body.\n");
 
-        let error = entry_directory(&root)
-            .write(&[entry], EntryDirectoryWritePolicy::ReplaceDirectory { ignore: Vec::new() })
-            .unwrap_err();
+        let error =
+            entry_directory(&root).write_with_artifacts(&[entry], &[], Vec::new()).unwrap_err();
 
-        assert!(matches!(error, EntryDirectoryError::CheckoutConflict(_)));
+        assert!(matches!(error, EntryDirectoryError::UnmanagedPath(_)));
         assert!(root.join("2026-05-12.md").exists());
     }
 
@@ -3506,53 +3328,6 @@ Body.
         entry_directory(&root).generate_links(&settings).unwrap();
         let report = entry_directory(&root).generate_links(&settings).unwrap();
 
-        assert!(report.changed_paths().is_empty());
-    }
-
-    #[test]
-    fn check_gen_link_reports_changes_without_writing() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("docs");
-        entry_directory(&root).init().unwrap();
-        let settings = StructuralSettings::default();
-
-        let report = entry_directory(&root).check_generated_links(&settings).unwrap();
-        let concept = fs::read_to_string(root.join("concept.md")).unwrap();
-
-        assert_eq!(report.entry_count(), 6);
-        assert_eq!(report.changed_paths().len(), 6);
-        assert!(!concept.contains(crate::render::BEGIN_LINKS_GUARD));
-
-        entry_directory(&root).generate_links(&settings).unwrap();
-        let report = entry_directory(&root).check_generated_links(&settings).unwrap();
-
-        assert!(report.changed_paths().is_empty());
-    }
-
-    #[test]
-    fn delete_gen_link_removes_generated_footers() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("docs");
-        entry_directory(&root).init().unwrap();
-        entry_directory(&root).generate_links(&StructuralSettings::default()).unwrap();
-
-        let report = entry_directory(&root).delete_generated_links().unwrap();
-        let concept = fs::read_to_string(root.join("concept.md")).unwrap();
-
-        assert_eq!(report.entry_count(), 6);
-        assert_eq!(report.changed_paths().len(), 6);
-        assert!(!concept.contains(crate::render::BEGIN_LINKS_GUARD));
-    }
-
-    #[test]
-    fn delete_gen_link_is_idempotent() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("docs");
-        entry_directory(&root).init().unwrap();
-
-        let report = entry_directory(&root).delete_generated_links().unwrap();
-
-        assert_eq!(report.entry_count(), 6);
         assert!(report.changed_paths().is_empty());
     }
 
