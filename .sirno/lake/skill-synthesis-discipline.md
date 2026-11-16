@@ -16,11 +16,9 @@ Skill synthesis rebuilds the packaged Sirno skill wrappers and MCP skill resourc
 from the active project's `meta`-categorized entries.
 Its static full-resource template lives in the `SKILL.full.template.md` entry artifact
 and is rendered by `src/mcp.rs` as `sirno://skills/sirno-skill-synthesizer`.
-Its packaged wrapper lives in the `SKILL.md` entry artifact
-and renders to `.agents/skills/sirno-skill-synthesizer/SKILL.md`.
-Each rostered discipline entry owns the same pair:
-`SKILL.full.template.md` for the MCP resource template
-and `SKILL.md` for the installed wrapper.
+Sirno synthesizes `.agents/skills/sirno-skill-synthesizer/SKILL.md` from that template's frontmatter.
+Each rostered discipline entry owns one `SKILL.full.template.md` artifact
+from which MCP resources and installed wrappers are derived.
 
 Read the sources first.
 Read `Sirno.toml` for the lake path,
@@ -62,15 +60,13 @@ They do not become skill sources unless the Sirno skill roster adds them.
 They may own full MCP resource template artifacts without rendering installed Sirno wrappers.
 
 Bind each discipline to one MCP resource and one wrapper package.
-A skill discipline owns exactly one `SKILL.full.template.md` resource template artifact,
-one `SKILL.md` wrapper artifact,
+A skill discipline owns one `SKILL.full.template.md` resource template artifact
 and one `.agents/skills/sirno-<role>/SKILL.md` installed wrapper package.
 The target package path is written in the discipline body until the project defines
 a structural link relation for skill packages.
 Keep the existing skill directory name and do not invent a new role
 unless the active roster adds one.
-Every rostered Sirno discipline should have both artifacts and a package,
-and every `sirno-*` package should trace back to a discipline.
+Every rostered Sirno discipline should have its template artifact and installed package.
 
 Split full procedure from wrapper.
 The `SKILL.full.template.md` artifact operationalizes its discipline plus the shared `meta` method
@@ -91,7 +87,7 @@ otherwise report the missing source and continue only grounded read-only inspect
 The resource and its declared shared method must cover the discipline's failure paths:
 missing sources, unavailable tools, blocked validation,
 absent evidence, and design changes that must be internalized into the lake.
-The wrapper `SKILL.md` artifact keeps the same frontmatter,
+The synthesized `.agents/skills/sirno-*/SKILL.md` wrapper keeps the template frontmatter,
 then uses a one-sentence body that points to the matching `sirno://skills/sirno-*` resource.
 Do not duplicate the full procedure in the wrapper.
 Project configuration maintenance lives in the editor skill.
@@ -121,9 +117,8 @@ the synthesizer rebuilds its own template and wrapper the same way it rebuilds t
 Validate after writing.
 Run render maintenance if lake metadata changed,
 then the edit-mode and review-mode structural checks.
-Confirm each `SKILL.md` has valid frontmatter,
-confirm each `SKILL.full.template.md` has valid frontmatter,
-and that the disciplines, resources, wrappers, and packages still correspond one to one.
+Confirm each `SKILL.full.template.md` and installed `SKILL.md` has valid frontmatter,
+and that the disciplines, resources, and packages still correspond one to one.
 If a package exists without a discipline,
 either add the missing discipline to the lake or report the package as outside the reproducible set.
 If a discipline exists without a package,

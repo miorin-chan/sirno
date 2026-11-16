@@ -33,18 +33,19 @@ A new packaged Sirno skill should update this roster and add its own discipline 
 artifacts, package, and structural links.
 It should not require existing discipline entries to rewrite their local meaning.
 
-Each rostered discipline owns two lake artifacts.
-`SKILL.full.template.md` is the static full-resource template bundled through `src/skills.rs`.
-MCP renders it when an agent reads the matching `sirno://skills/sirno-*` resource.
+Each rostered discipline owns one lake artifact: `SKILL.full.template.md`.
+`src/skills.rs` bundles that template and renders it through MCP
+when an agent reads the matching `sirno://skills/sirno-*` resource.
 The rendered resource injects active-project metadata,
 including intrinsic fields and structural relations loaded from `.sirno/meta.toml`.
-`SKILL.md` is the small wrapper copied into `.agents/skills/sirno-*/SKILL.md`.
-The wrapper tells an agent to read the MCP resource before doing skill work.
+Sirno synthesizes `.agents/skills/sirno-*/SKILL.md` directly from the template frontmatter
+and MCP resource URI, instructing agents to read the MCP resource before doing skill work.
 When Claude skill integration is selected,
-Sirno links installed `.agents/skills/sirno-*` package directories into `.claude/skills`.
+Sirno links installed `.agents/skills/sirno-*` package directories into `.claude/skills`
+(or accepts a directory-level `.claude/skills -> ../.agents/skills` symlink).
 
 One bundled inventory owns skill names, source entries, resource metadata, templates,
-and optional wrappers.
+and wrapper selection.
 MCP resource discovery and wrapper maintenance both use that inventory.
 Resource-only methods remain available through MCP without becoming installed Sirno wrappers.
 The inventory preserves the resource roster and packaged skill order.

@@ -637,8 +637,9 @@ impl SurfaceContext {
         let mut records = Vec::new();
         for source in BundledSkill::wrapper_packages() {
             let target = root.join(source.target_path());
+            let expected = source.content();
             let status = match fs::read(&target) {
-                | Ok(current) if current == source.content.as_bytes() => "ok",
+                | Ok(current) if current == expected.as_bytes() => "ok",
                 | Ok(_) => "drifted",
                 | Err(error) if error.kind() == ErrorKind::NotFound => "missing",
                 | Err(source) => {
@@ -694,14 +695,15 @@ impl SurfaceContext {
         let mut records = Vec::new();
         for source in BundledSkill::wrapper_packages() {
             let target = root.join(source.target_path());
+            let expected = source.content();
             let status = match fs::read(&target) {
-                | Ok(current) if current == source.content.as_bytes() => "unchanged",
+                | Ok(current) if current == expected.as_bytes() => "unchanged",
                 | Ok(_) => {
-                    write_skill_wrapper_target(&target, source.content.as_bytes())?;
+                    write_skill_wrapper_target(&target, expected.as_bytes())?;
                     "wrote"
                 }
                 | Err(error) if error.kind() == ErrorKind::NotFound => {
-                    write_skill_wrapper_target(&target, source.content.as_bytes())?;
+                    write_skill_wrapper_target(&target, expected.as_bytes())?;
                     "wrote"
                 }
                 | Err(source) => {
@@ -1130,7 +1132,6 @@ impl BundledSkillWrapper<'_> {
         SkillWrapperRecord {
             name: self.skill.name.to_owned(),
             entry_id: self.skill.entry_id.to_owned(),
-            wrapper_path: self.artifact_path(),
             full_path: self.skill.template_path(),
             target_path: self.target_path(),
             status: status.into(),
@@ -1142,7 +1143,6 @@ impl BundledSkillWrapper<'_> {
         SkillWrapperRecord {
             name: self.skill.name.to_owned(),
             entry_id: self.skill.entry_id.to_owned(),
-            wrapper_path: self.agent_skill_path().display().to_string(),
             full_path: self.skill.template_path(),
             target_path: self.claude_skill_path().display().to_string(),
             status: status.into(),
@@ -1910,13 +1910,22 @@ mod tests {
         for record in &installed.records {
             assert_eq!(record.status, "wrote");
             assert!(record.changed);
-            assert!(!record.wrapper_path.contains('\\'));
             assert!(!record.full_path.contains('\\'));
             assert!(!record.target_path.contains('\\'));
-            let artifact = Path::new(env!("CARGO_MANIFEST_DIR")).join(&record.wrapper_path);
+            let repo_wrapper = Path::new(env!("CARGO_MANIFEST_DIR")).join(&record.target_path);
+            if repo_wrapper.exists() {
+                assert_eq!(
+                    fs::read(temp.path().join(&record.target_path)).unwrap(),
+                    fs::read(repo_wrapper).unwrap()
+                );
+            }
+        }
+        let repo_design_doc_skill =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(".agents/skills/design-doc-writer/SKILL.md");
+        if repo_design_doc_skill.exists() {
             assert_eq!(
-                fs::read(temp.path().join(&record.target_path)).unwrap(),
-                fs::read(artifact).unwrap()
+                fs::read_to_string(repo_design_doc_skill).unwrap(),
+                BundledSkill::for_uri("sirno://skills/design-doc-writer").unwrap().template
             );
         }
         assert!(!temp.path().join(".agents/skills/design-doc-writer").exists());
@@ -1975,7 +1984,8 @@ mod tests {
             );
             assert_eq!(
                 fs::read(link.join("SKILL.md")).unwrap(),
-                fs::read(temp.path().join(&record.wrapper_path).join("SKILL.md")).unwrap()
+                fs::read(temp.path().join(".agents/skills").join(&record.name).join("SKILL.md"))
+                    .unwrap()
             );
         }
         assert!(!temp.path().join(".claude/skills/design-doc-writer").exists());

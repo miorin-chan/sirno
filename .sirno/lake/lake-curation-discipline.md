@@ -15,10 +15,9 @@ prerequisite:
 
 Lake curation maintains the shape and coherence of an existing Sirno-managed lake.
 Its static full-resource template lives in
-`.artifacts/lake-curation-discipline/SKILL.full.template.md`
-and is rendered by `src/mcp.rs` as `sirno://skills/sirno-curator`.
-Its packaged wrapper lives in `.artifacts/lake-curation-discipline/SKILL.md`
-and renders to `.agents/skills/sirno-curator/SKILL.md`.
+`.artifacts/lake-curation-discipline/SKILL.full.template.md`,
+renders through `src/mcp.rs` as `sirno://skills/sirno-curator`,
+and synthesizes `.agents/skills/sirno-curator/SKILL.md`.
 
 Use this discipline when the lake itself is the work:
 entry focus, entry framing, structural relation fit, review-neighborhood placement,

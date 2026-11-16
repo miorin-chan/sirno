@@ -868,12 +868,10 @@ pub struct ArtifactChangeResult {
 /// One discovered Sirno skill wrapper, package target, or adjacent skill link.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillWrapperRecord {
-    /// Discipline entry that owns the wrapper artifact.
+    /// Discipline entry that owns the template artifact.
     pub entry_id: String,
     /// Installed skill package name.
     pub name: String,
-    /// Lake-owned wrapper artifact path or link source path.
-    pub wrapper_path: String,
     /// Lake-owned full resource template artifact path.
     pub full_path: String,
     /// Repository-relative package or link target path.

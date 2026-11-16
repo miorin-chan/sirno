@@ -1,7 +1,7 @@
 //! Bundled skill inventory shared by MCP resources and wrapper installation.
 //!
 //! Each resource has one source entry and full template.
-//! Wrapper packages are selected explicitly, so resource-only methods stay outside installation.
+//! Wrapper packages are synthesized from their template frontmatter and MCP resource URI.
 
 use std::path::{Path, PathBuf};
 
@@ -15,7 +15,7 @@ pub(crate) const CLAUDE_ROOT_LINK_SOURCE: &str = "../.agents/skills";
 pub(crate) struct BundledSkill {
     /// Stable resource and package name.
     pub(crate) name: &'static str,
-    /// Lake entry that owns the embedded artifacts.
+    /// Lake entry that owns the embedded template artifact.
     pub(crate) entry_id: &'static str,
     /// Human-readable MCP resource title.
     pub(crate) title: &'static str,
@@ -23,7 +23,7 @@ pub(crate) struct BundledSkill {
     pub(crate) description: &'static str,
     /// Full procedure before active-project metadata is injected.
     pub(crate) template: &'static str,
-    wrapper: Option<&'static str>,
+    installs_wrapper: bool,
 }
 
 macro_rules! bundled_skill {
@@ -38,12 +38,12 @@ macro_rules! bundled_skill {
                 $entry,
                 "/SKILL.full.template.md"
             )),
-            wrapper: None,
+            installs_wrapper: false,
         }
     };
     (wrapper, $name:literal, $entry:literal, $title:literal, $description:literal) => {
         BundledSkill {
-            wrapper: Some(include_str!(concat!("../.sirno/lake/.artifacts/", $entry, "/SKILL.md"))),
+            installs_wrapper: true,
             ..bundled_skill!(resource, $name, $entry, $title, $description)
         }
     };
@@ -113,7 +113,8 @@ impl BundledSkill {
     pub(crate) fn wrapper_packages() -> impl Iterator<Item = BundledSkillWrapper<'static>> {
         Self::all()
             .iter()
-            .filter_map(|skill| skill.wrapper.map(|content| BundledSkillWrapper { skill, content }))
+            .filter(|skill| skill.installs_wrapper)
+            .map(|skill| BundledSkillWrapper { skill })
     }
 
     /// Return the stable MCP resource URI.
@@ -125,21 +126,32 @@ impl BundledSkill {
     pub(crate) fn template_path(&self) -> String {
         format!(".sirno/lake/.artifacts/{}/SKILL.full.template.md", self.entry_id)
     }
+
+    fn frontmatter_block(&self) -> &'static str {
+        let rest = self
+            .template
+            .strip_prefix("---\n")
+            .expect("bundled skill template must start with YAML frontmatter");
+        let end = rest.find("\n---\n").expect("bundled skill template must close YAML frontmatter");
+        &self.template[..4 + end + 5]
+    }
 }
 
-/// A skill selected for wrapper installation, carrying its exact embedded content.
+/// A skill selected for wrapper installation.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct BundledSkillWrapper<'a> {
     /// Resource whose inventory entry explicitly selects wrapper installation.
     pub(crate) skill: &'a BundledSkill,
-    /// Exact wrapper bytes embedded from the owning entry's artifact.
-    pub(crate) content: &'static str,
 }
 
 impl BundledSkillWrapper<'_> {
-    /// Return the source wrapper path with portable forward-slash spelling.
-    pub(crate) fn artifact_path(&self) -> String {
-        format!(".sirno/lake/.artifacts/{}/SKILL.md", self.skill.entry_id)
+    /// Synthesize the installed `SKILL.md` wrapper content from template frontmatter.
+    pub(crate) fn content(&self) -> String {
+        format!(
+            "{}\nRead the full skill text from the MCP resource `{}`.\n",
+            self.skill.frontmatter_block(),
+            self.skill.uri()
+        )
     }
 
     /// Return the installed wrapper path with portable forward-slash spelling.

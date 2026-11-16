@@ -16,10 +16,9 @@ refines:
 
 A narrative session builds an adaptive route through lake knowledge for one reader or task.
 Its static full-resource template lives in
-`.artifacts/narrative-session-discipline/SKILL.full.template.md`
-and is rendered by `src/mcp.rs` as `sirno://skills/sirno-narrative-session`.
-Its packaged wrapper lives in `.artifacts/narrative-session-discipline/SKILL.md`
-and renders to `.agents/skills/sirno-narrative-session/SKILL.md`.
+`.artifacts/narrative-session-discipline/SKILL.full.template.md`,
+renders through `src/mcp.rs` as `sirno://skills/sirno-narrative-session`,
+and synthesizes `.agents/skills/sirno-narrative-session/SKILL.md`.
 
 Read the route sources first.
 Read `Sirno.toml` for the lake path,

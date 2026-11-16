@@ -83,9 +83,8 @@ correct the artifact or wrapper, never the lake.
    Defer project configuration maintenance to the editor skill rather than copying its checklist.
 
 5. Render wrappers.
-   The wrapper keeps the same frontmatter as the full resource.
+   The installed wrapper keeps the same frontmatter as the full resource.
    Its body is one sentence that points to the matching MCP resource.
-   Copy the wrapper artifact exactly into the installed package.
 
 6. Update exposed surfaces.
    Update any MCP resource list, bundled wrapper list, tests, docs, or install metadata
@@ -98,11 +97,10 @@ correct the artifact or wrapper, never the lake.
 
 Run `sirno_mist_render` after reservoir metadata changes.
 Run `sirno_status` in edit mode and review mode.
-Confirm each generated `SKILL.md` and `SKILL.full.template.md` has valid frontmatter.
-Compare installed wrappers against their artifacts byte for byte.
-Confirm every rostered discipline has the artifacts, resources, and packages
+Confirm each `SKILL.full.template.md` and installed `SKILL.md` has valid frontmatter.
+Confirm installed wrappers match their synthesized template output byte for byte.
+Confirm every rostered discipline has the template artifact, resource, and package
 that the active project expects.
-Confirm every installed `sirno-*` package traces back to a rostered discipline.
 
 Run the formatter, tests, and checks that fit the active repository.
 

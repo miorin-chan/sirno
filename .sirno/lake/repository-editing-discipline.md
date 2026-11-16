@@ -27,10 +27,9 @@ After switching projects, read it again after rebinding.
 Apply its steps only to the requested scope;
 internalizing an existing fact does not require an additional implementation change.
 Its static full-resource template lives in
-`.artifacts/repository-editing-discipline/SKILL.full.template.md`
-and is rendered by `src/mcp.rs` as `sirno://skills/sirno-editor`.
-Its packaged wrapper lives in `.artifacts/repository-editing-discipline/SKILL.md`
-and renders to `.agents/skills/sirno-editor/SKILL.md`.
+`.artifacts/repository-editing-discipline/SKILL.full.template.md`,
+renders through `src/mcp.rs` as `sirno://skills/sirno-editor`,
+and synthesizes `.agents/skills/sirno-editor/SKILL.md`.
 
 Use this discipline when source, tests, configuration, generated artifacts, README files,
 design documents outside the lake, witness blocks, or skill packages are being changed.
