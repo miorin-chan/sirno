@@ -7,8 +7,7 @@ belongs:
   - lake-composition
   - lake-namespace
 prerequisite:
-  - entry-domain
-  - entry-address-resolution
+  - entry
 ---
 
 A *lakelet* is the folder-backed namespace surface for an *entry domain*.

@@ -174,7 +174,7 @@ impl schemars::JsonSchema for EntryAtom {
     }
 }
 
-// sirno:witness:entry-address:begin
+// sirno:witness:entry:begin
 /// Dot-separated lookup address for one Sirno entry.
 ///
 /// Invariant: every segment is a valid [`EntryAtom`].
@@ -182,7 +182,7 @@ impl schemars::JsonSchema for EntryAtom {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct EntryAddress(SmolStr);
-// sirno:witness:entry-address:end
+// sirno:witness:entry:end
 
 impl EntryAddress {
     /// Construct a validated entry address.
@@ -202,7 +202,7 @@ impl EntryAddress {
         &self.0
     }
 
-    // sirno:witness:entry-domain:begin
+    // sirno:witness:entry:begin
     /// Return this address under a domain prefix.
     pub fn under_domain(&self, domain: &EntryAtom) -> Self {
         Self::new(format!("{}.{}", domain.as_str(), self.as_str()))
@@ -213,9 +213,7 @@ impl EntryAddress {
     pub fn starts_with_domain(&self, domain: &EntryAtom) -> bool {
         self.as_str().strip_prefix(domain.as_str()).is_some_and(|suffix| suffix.starts_with('.'))
     }
-    // sirno:witness:entry-domain:end
 
-    // sirno:witness:entry-address-resolution:begin
     // sirno:witness:lakelet:begin
     /// Convert this address into a lake-root-relative Markdown file path.
     pub fn to_lake_relative_path(&self) -> PathBuf {
@@ -270,7 +268,7 @@ impl EntryAddress {
         Ok(Self::from_segments(segments))
     }
     // sirno:witness:lakelet:end
-    // sirno:witness:entry-address-resolution:end
+    // sirno:witness:entry:end
 
     fn from_segments(segments: Vec<EntryAtom>) -> Self {
         let path = segments.iter().map(EntryAtom::as_str).collect::<Vec<_>>().join(".");

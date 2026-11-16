@@ -8,7 +8,7 @@ belongs:
   - lake-composition
 prerequisite:
   - lake
-  - entry-address-resolution
+  - entry
 ---
 
 A *lake namespace* is the folder-backed address space inside a Sirno Lake.

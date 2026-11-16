@@ -9,7 +9,7 @@ belongs:
   - upstream
 prerequisite:
   - lake-namespace
-  - entry-address
+  - entry
 ---
 
 A *lake sheaf* is the resolved view of a top-level *lake* and its lakelets.

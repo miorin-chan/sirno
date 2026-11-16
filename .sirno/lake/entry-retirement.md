@@ -9,7 +9,7 @@ belongs:
   - lake-review
 prerequisite:
   - observer
-  - entry-lifecycle
+  - entry
   - witness
   - proposal
 ---
@@ -147,7 +147,7 @@ Presentation and scope:
 ## Self-Application
 
 This *entry* is transitional.
-It amends `entry-lifecycle` and `proposal`,
+It amends `entry` and `proposal`,
 and it builds on `observer` for its report channels.
 It lists them as prerequisites,
 so a change to any of them puts this *entry* in the Tide report today.

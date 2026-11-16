@@ -23,9 +23,12 @@ when those characters are safe in common filesystems.
 It must not use path separators, control characters, Windows-reserved punctuation,
 reserved device names, a trailing space, or `.`.
 The `.` character separates segments in an *entry address*.
+Non-final atoms name folder-backed *entry domains* inside the lake,
+while the final atom names the `.md` stem inside the last domain.
+Leading-dot components such as `.artifacts` are reserved for Sirno built-in lake paths.
 An *entry address* combines *entry domains* with a local atom to find an entry.
-It is a lookup form,
-not necessarily a unique identity for the entry it resolves to.
+The metadata field `name` is display text for readers,
+whereas the *entry address* is the lookup syntax that Sirno resolves.
 Each atom can use at most 252 UTF-8 bytes,
 so the final `.md` filename stays inside common component limits.
 
