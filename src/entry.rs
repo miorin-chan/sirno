@@ -89,84 +89,137 @@ impl Entry {
     /// The entries are normal entries.
     /// Later operations do not privilege them.
     pub fn default_seed_entries() -> Result<Vec<Self>, EntryParseError> {
-        // sirno:witness:name:begin
-        let mut name = crate::entry::seed_intrinsic_metadata(
-            "Name",
-            "The required plain-string title field for entries.",
-        )?;
-        name.meta.entry_type = Some(EntryMetaType::Intrinsic);
-        // sirno:witness:name:end
-
-        // sirno:witness:desc:begin
-        let mut desc = crate::entry::seed_intrinsic_metadata(
-            "Description",
-            "The required plain-string summary field for entries.",
-        )?;
-        desc.meta.entry_type = Some(EntryMetaType::Intrinsic);
-        // sirno:witness:desc:end
-
-        // sirno:witness:category:begin
-        let category = crate::entry::seed_intrinsic_metadata(
-            "Category",
-            "An entry that other entries can be categorized by.",
-        )?;
-        // sirno:witness:category:end
-
-        // sirno:witness:meta:begin
-        let meta = crate::entry::seed_intrinsic_metadata(
-            "Meta",
-            "An entry that defines the project's principles, vocabulary, and documentation method.",
-        )?;
-        // sirno:witness:meta:end
-
-        // sirno:witness:concept:begin
-        let concept = crate::entry::seed_intrinsic_metadata(
-            "Concept",
-            "A named idea that compresses project knowledge.",
-        )?;
-        // sirno:witness:concept:end
-
-        // sirno:witness:narrative:begin
-        let narrative = crate::entry::seed_intrinsic_metadata(
-            "Narrative",
-            "A route through concepts for a reader.",
-        )?;
-        // sirno:witness:narrative:end
-
-        Ok(vec![
-            Self::new(
-                seed_id("name"),
-                name,
-                "The required `name` metadata field gives an entry its reader-facing title.\n",
-            ),
-            Self::new(
-                seed_id("desc"),
-                desc,
-                "The required `desc` metadata field gives an entry its compact summary.\n",
-            ),
-            Self::new(
-                seed_id("category"),
-                category,
-                "Categorize an entry by this entry to use it as a category target.\n",
-            ),
-            Self::new(
-                seed_id("meta"),
-                meta,
-                "Defines how this project should be understood and developed.\n",
-            ),
-            Self::new(
-                seed_id("concept"),
-                concept,
-                "A concept gives a stable name to compressed project knowledge.\n",
-            ),
-            Self::new(
-                seed_id("narrative"),
-                narrative,
-                "A narrative records an order in which a reader can understand concepts.\n",
-            ),
-        ])
+        DEFAULT_ENTRIES[..6]
+            .iter()
+            .map(|spec| {
+                let mut metadata = seed_intrinsic_metadata(spec.name, spec.desc)?;
+                if matches!(spec.id, NAME_FIELD | DESC_FIELD) {
+                    metadata.meta.entry_type = Some(EntryMetaType::Intrinsic);
+                }
+                Ok(Self::new(seed_id(spec.id), metadata, spec.body))
+            })
+            .collect()
     }
 }
+
+/// Built-in starter entry template shared by `init` and `sirno util entry`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DefaultEntrySpec {
+    pub(crate) id: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) desc: &'static str,
+    pub(crate) category: &'static [&'static str],
+    pub(crate) belongs: &'static [&'static str],
+    pub(crate) prerequisite: &'static [&'static str],
+    pub(crate) body: &'static str,
+}
+
+// sirno:witness:cli-interface:begin
+pub(crate) const DEFAULT_ENTRIES: [DefaultEntrySpec; 10] = [
+    // sirno:witness:name:begin
+    DefaultEntrySpec {
+        id: NAME_FIELD,
+        name: "Name",
+        desc: "The required plain-string title field for entries.",
+        category: &["meta", "concept"],
+        belongs: &[],
+        prerequisite: &[],
+        body: "The required `name` metadata field gives an entry its reader-facing title.\n",
+    },
+    // sirno:witness:name:end
+    // sirno:witness:desc:begin
+    DefaultEntrySpec {
+        id: DESC_FIELD,
+        name: "Description",
+        desc: "The required plain-string summary field for entries.",
+        category: &["meta", "concept"],
+        belongs: &[],
+        prerequisite: &[],
+        body: "The required `desc` metadata field gives an entry its compact summary.\n",
+    },
+    // sirno:witness:desc:end
+    // sirno:witness:category:begin
+    DefaultEntrySpec {
+        id: "category",
+        name: "Category",
+        desc: "An entry that other entries can be categorized by.",
+        category: &["category"],
+        belongs: &[],
+        prerequisite: &[],
+        body: "Categorize an entry by this entry to use it as a category target.\n",
+    },
+    // sirno:witness:category:end
+    // sirno:witness:meta:begin
+    DefaultEntrySpec {
+        id: "meta",
+        name: "Meta",
+        desc: "An entry that defines project principles, vocabulary, and documentation method.",
+        category: &["category"],
+        belongs: &[],
+        prerequisite: &[],
+        body: "Defines how this project should be understood and developed.\n",
+    },
+    // sirno:witness:meta:end
+    // sirno:witness:concept:begin
+    DefaultEntrySpec {
+        id: "concept",
+        name: "Concept",
+        desc: "A named idea that compresses project knowledge.",
+        category: &["category"],
+        belongs: &[],
+        prerequisite: &[],
+        body: "A concept gives a stable name to compressed project knowledge.\n",
+    },
+    // sirno:witness:concept:end
+    // sirno:witness:narrative:begin
+    DefaultEntrySpec {
+        id: "narrative",
+        name: "Narrative",
+        desc: "A route through concepts for a reader.",
+        category: &["category"],
+        belongs: &[],
+        prerequisite: &[],
+        body: "A narrative records an order in which a reader can understand concepts.\n",
+    },
+    // sirno:witness:narrative:end
+    DefaultEntrySpec {
+        id: "structural",
+        name: "Structural Link",
+        desc: "A metadata-backed relation that carries operational Sirno structure.",
+        category: &["concept"],
+        belongs: &[],
+        prerequisite: &[],
+        body: "A structural link is an entry-to-entry relation that Sirno reads as project structure.\n",
+    },
+    DefaultEntrySpec {
+        id: "belongs",
+        name: "Belongs",
+        desc: "A structural link relation that places an entry in a review neighborhood.",
+        category: &["concept"],
+        belongs: &["structural"],
+        prerequisite: &["structural"],
+        body: "`belongs` places an entry in a named review neighborhood.\n",
+    },
+    DefaultEntrySpec {
+        id: "refines",
+        name: "Refines",
+        desc: "A structural link relation from a specific entry to the broader entries it makes concrete.",
+        category: &["concept"],
+        belongs: &["structural"],
+        prerequisite: &["structural"],
+        body: "`refines` records a refinement edge from a specific entry to a broader entry.\n",
+    },
+    DefaultEntrySpec {
+        id: "prerequisite",
+        name: "Prerequisite",
+        desc: "A structural link relation that defines a knowledge dependency between entries.",
+        category: &["concept"],
+        belongs: &["structural"],
+        prerequisite: &["structural"],
+        body: "`prerequisite` records knowledge an entry expects the reader to understand first.\n",
+    },
+];
+// sirno:witness:cli-interface:end
 
 /// Raw entry frontmatter and body before typed metadata resolution.
 ///

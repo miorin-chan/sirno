@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use crate::entry::{DESC_FIELD, NAME_FIELD};
+use crate::entry::{DEFAULT_ENTRIES, DESC_FIELD, DefaultEntrySpec, NAME_FIELD};
 use crate::surface::context::resolve_lake_directory;
 use crate::surface::error::CommandError;
 use crate::surface::output::{OutputStyle, format_human_table_semantic_with_width};
@@ -16,101 +16,6 @@ use crate::{
 const CATEGORY_FIELD: &str = "category";
 const BELONGS_FIELD: &str = "belongs";
 const PREREQUISITE_FIELD: &str = "prerequisite";
-
-// sirno:witness:cli-interface:begin
-const DEFAULT_ENTRIES: [DefaultEntrySpec; 10] = [
-    DefaultEntrySpec {
-        id: NAME_FIELD,
-        name: "Name",
-        desc: "The required plain-string title field for entries.",
-        category: &["meta", "concept"],
-        belongs: &[],
-        prerequisite: &[],
-        body: "The required `name` metadata field gives an entry its reader-facing title.\n",
-    },
-    DefaultEntrySpec {
-        id: DESC_FIELD,
-        name: "Description",
-        desc: "The required plain-string summary field for entries.",
-        category: &["meta", "concept"],
-        belongs: &[],
-        prerequisite: &[],
-        body: "The required `desc` metadata field gives an entry its compact summary.\n",
-    },
-    DefaultEntrySpec {
-        id: "category",
-        name: "Category",
-        desc: "An entry that other entries can be categorized by.",
-        category: &["category"],
-        belongs: &[],
-        prerequisite: &[],
-        body: "Categorize an entry by this entry to use it as a category target.\n",
-    },
-    DefaultEntrySpec {
-        id: "meta",
-        name: "Meta",
-        desc: "An entry that defines project principles, vocabulary, and documentation method.",
-        category: &["category"],
-        belongs: &[],
-        prerequisite: &[],
-        body: "Defines how this project should be understood and developed.\n",
-    },
-    DefaultEntrySpec {
-        id: "concept",
-        name: "Concept",
-        desc: "A named idea that compresses project knowledge.",
-        category: &["category"],
-        belongs: &[],
-        prerequisite: &[],
-        body: "A concept gives a stable name to compressed project knowledge.\n",
-    },
-    DefaultEntrySpec {
-        id: "narrative",
-        name: "Narrative",
-        desc: "A route through concepts for a reader.",
-        category: &["category"],
-        belongs: &[],
-        prerequisite: &[],
-        body: "A narrative records an order in which a reader can understand concepts.\n",
-    },
-    DefaultEntrySpec {
-        id: "structural",
-        name: "Structural Link",
-        desc: "A metadata-backed relation that carries operational Sirno structure.",
-        category: &["concept"],
-        belongs: &[],
-        prerequisite: &[],
-        body: "A structural link is an entry-to-entry relation that Sirno reads as project structure.\n",
-    },
-    DefaultEntrySpec {
-        id: "belongs",
-        name: "Belongs",
-        desc: "A structural link relation that places an entry in a review neighborhood.",
-        category: &["concept"],
-        belongs: &["structural"],
-        prerequisite: &["structural"],
-        body: "`belongs` places an entry in a named review neighborhood.\n",
-    },
-    DefaultEntrySpec {
-        id: "refines",
-        name: "Refines",
-        desc: "A structural link relation from a specific entry to the broader entries it makes concrete.",
-        category: &["concept"],
-        belongs: &["structural"],
-        prerequisite: &["structural"],
-        body: "`refines` records a refinement edge from a specific entry to a broader entry.\n",
-    },
-    DefaultEntrySpec {
-        id: "prerequisite",
-        name: "Prerequisite",
-        desc: "A structural link relation that defines a knowledge dependency between entries.",
-        category: &["concept"],
-        belongs: &["structural"],
-        prerequisite: &["structural"],
-        body: "`prerequisite` records knowledge an entry expects the reader to understand first.\n",
-    },
-];
-// sirno:witness:cli-interface:end
 
 /// Common entry defaults resolved against the active lake.
 ///
@@ -215,17 +120,6 @@ impl EntryDefaultStatus {
             | Self::NeedsCategoryMarker => "needs category",
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct DefaultEntrySpec {
-    id: &'static str,
-    name: &'static str,
-    desc: &'static str,
-    category: &'static [&'static str],
-    belongs: &'static [&'static str],
-    prerequisite: &'static [&'static str],
-    body: &'static str,
 }
 
 impl DefaultEntrySpec {
