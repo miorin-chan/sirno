@@ -624,7 +624,7 @@ fn format_human_table_with_width_and_style(
     headers: Vec<String>, rows: Vec<Vec<String>>, width: Option<u16>, style: OutputStyle,
 ) -> String {
     let mut table = Table::new();
-    table.load_preset(UTF8_FULL);
+    table.load_style(UTF8_FULL);
     table.set_content_arrangement(ContentArrangement::Dynamic);
     if let Some(width) = width {
         table.set_width(width);

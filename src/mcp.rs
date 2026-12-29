@@ -13,10 +13,9 @@ use std::str::FromStr;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{
-    Annotated, CallToolResult, Content, ListResourceTemplatesResult, ListResourcesResult,
-    PaginatedRequestParams, RawResource, RawResourceTemplate, ReadResourceRequestParams,
-    ReadResourceResult, Resource, ResourceContents, ResourceTemplate, ServerCapabilities,
-    ServerInfo,
+    CallToolResult, ContentBlock, ListResourceTemplatesResult, ListResourcesResult,
+    PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+    Resource, ResourceContents, ResourceTemplate, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{MaybeSendFuture, RequestContext};
 use rmcp::{
@@ -44,13 +43,10 @@ const ENTRY_RESOURCE_URI_TEMPLATE: &str = "sirno://entries/{id}";
 
 impl BundledSkill {
     fn as_resource(&self) -> Resource {
-        Annotated::new(
-            RawResource::new(self.uri(), self.name)
-                .with_title(self.title)
-                .with_description(self.description)
-                .with_mime_type(SKILL_RESOURCE_MIME_TYPE),
-            None,
-        )
+        Resource::new(self.uri(), self.name)
+            .with_title(self.title)
+            .with_description(self.description)
+            .with_mime_type(SKILL_RESOURCE_MIME_TYPE)
     }
 
     fn as_resource_contents(&self, context: &SurfaceContext) -> ResourceContents {
@@ -131,13 +127,10 @@ fn inline_code(value: &str) -> String {
 }
 
 fn entry_resource_template() -> ResourceTemplate {
-    Annotated::new(
-        RawResourceTemplate::new(ENTRY_RESOURCE_URI_TEMPLATE, "entry")
-            .with_title("Sirno Entry")
-            .with_description("Full Markdown source for one Sirno Lake entry by id.")
-            .with_mime_type(ENTRY_RESOURCE_MIME_TYPE),
-        None,
-    )
+    ResourceTemplate::new(ENTRY_RESOURCE_URI_TEMPLATE, "entry")
+        .with_title("Sirno Entry")
+        .with_description("Full Markdown source for one Sirno Lake entry by id.")
+        .with_mime_type(ENTRY_RESOURCE_MIME_TYPE)
 }
 
 /// Sirno MCP server for one config path.
@@ -168,8 +161,8 @@ pub async fn run_stdio(
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for SirnoMcpServer {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_resources().enable_tools().build())
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_resources().enable_tools().build())
             .with_instructions("Sirno tools for the project resolved by the active config path.")
     }
 
@@ -193,7 +186,7 @@ impl ServerHandler for SirnoMcpServer {
 
     fn read_resource(
         &self, request: ReadResourceRequestParams, _context: RequestContext<RoleServer>,
-    ) -> impl Future<Output = Result<ReadResourceResult, McpError>> + MaybeSendFuture + '_ {
+    ) -> impl Future<Output = Result<ReadResourceResponse, McpError>> + MaybeSendFuture + '_ {
         let result = if let Some(resource) = BundledSkill::for_uri(&request.uri) {
             Ok(ReadResourceResult::new(vec![resource.as_resource_contents(&self.context)]))
         } else if let Some(raw_id) = request.uri.strip_prefix(ENTRY_RESOURCE_URI_PREFIX) {
@@ -219,7 +212,7 @@ impl ServerHandler for SirnoMcpServer {
         } else {
             Err(McpError::resource_not_found(format!("resource not found: {}", request.uri), None))
         };
-        future::ready(result)
+        future::ready(result.map(ReadResourceResponse::from))
     }
     // sirno:witness:mcp-interface:end
 }
@@ -389,7 +382,7 @@ fn structured_result<T: Serialize>(value: T) -> McpToolResult {
     let text = tool_result_text(&structured);
     let mut result = CallToolResult::structured(structured);
     if let Some(text) = text {
-        result.content = vec![Content::text(text)];
+        result.content = vec![ContentBlock::text(text)];
     }
     Ok(result)
 }
@@ -627,7 +620,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use rmcp::model::{CallToolRequestParams, ClientInfo};
+    use rmcp::model::{CallToolRequestParams, ClientCapabilities, ClientConfig, Implementation};
     use rmcp::{ClientHandler, ServiceExt};
     use serde_json::json;
 
@@ -1123,8 +1116,8 @@ Body.
     struct DummyClient;
 
     impl ClientHandler for DummyClient {
-        fn get_info(&self) -> ClientInfo {
-            ClientInfo::default()
+        fn get_info(&self) -> ClientConfig {
+            ClientConfig::new(ClientCapabilities::default(), Implementation::from_build_env())
         }
     }
 
@@ -1164,7 +1157,7 @@ Body.
         let resource_templates = client.peer().list_resource_templates(None).await.unwrap();
         assert_eq!(resource_templates.resource_templates.len(), 1);
         assert_eq!(
-            resource_templates.resource_templates[0].raw.uri_template,
+            resource_templates.resource_templates[0].uri_template,
             ENTRY_RESOURCE_URI_TEMPLATE
         );
 
