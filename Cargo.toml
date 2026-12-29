@@ -6,7 +6,7 @@ description = "Sirno gives project design a semantic intermediate representation
 license = "MIT OR Apache-2.0"
 documentation = "https://docs.rs/sirno"
 readme = "README.md"
-repository = "https://github.com/LighghtEeloo/sirno"
+repository = "https://github.com/miorin-chan/sirno"
 include = [
     "Cargo.toml",
     "Cargo.lock",
